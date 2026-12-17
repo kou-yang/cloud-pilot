@@ -2,7 +2,9 @@ package com.cloudpilot.common.web.advice;
 
 import com.cloudpilot.common.base.result.Result;
 import com.cloudpilot.common.base.result.ResultUtils;
+import com.cloudpilot.common.web.constant.WebConstants;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.web.servlet.error.BasicErrorController;
@@ -19,21 +21,12 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
  */
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalResponseBodyAdvice implements ResponseBodyAdvice<Object> {
-
-    private static final String SWAGGER_PATH = "/swagger";
-    private static final String API_DOCS_PATH = "/v3/api-docs";
-    private static final String ACTUATOR_PATH = "/actuator";
 
     private final ObjectMapper objectMapper;
     private final String contextPath;
     private final boolean enabled;
-
-    public GlobalResponseBodyAdvice(ObjectMapper objectMapper, String contextPath, boolean enabled) {
-        this.objectMapper = objectMapper;
-        this.contextPath = contextPath == null ? "" : contextPath;
-        this.enabled = enabled;
-    }
 
     @Override
     public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
@@ -46,9 +39,9 @@ public class GlobalResponseBodyAdvice implements ResponseBodyAdvice<Object> {
                                   Class<? extends HttpMessageConverter<?>> selectedConverterType,
                                   ServerHttpRequest request, ServerHttpResponse response) {
         String path = request.getURI().getPath();
-        if (path.startsWith(contextPath + SWAGGER_PATH)
-                || path.startsWith(contextPath + API_DOCS_PATH)
-                || path.startsWith(contextPath + ACTUATOR_PATH)) {
+        if (path.startsWith(contextPath + WebConstants.SWAGGER_PATH)
+                || path.startsWith(contextPath + WebConstants.API_DOCS_PATH)
+                || path.startsWith(contextPath + WebConstants.ACTUATOR_PATH)) {
             return body;
         }
         if (body instanceof String) {
