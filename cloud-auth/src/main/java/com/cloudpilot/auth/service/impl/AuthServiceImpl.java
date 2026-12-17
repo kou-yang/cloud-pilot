@@ -1,0 +1,80 @@
+package com.cloudpilot.auth.service.impl;
+
+import com.cloudpilot.api.system.dto.UserAuthDTO;
+import com.cloudpilot.api.system.enums.UserType;
+import com.cloudpilot.api.system.feign.SystemUserApi;
+import com.cloudpilot.auth.model.dto.LoginDTO;
+import com.cloudpilot.auth.service.AuthService;
+import com.cloudpilot.common.base.exception.BusinessException;
+import com.cloudpilot.common.base.exception.CommonErrorEnum;
+import com.cloudpilot.common.base.result.Result;
+import com.cloudpilot.common.security.context.UserHolder;
+import com.cloudpilot.common.security.model.LoginUser;
+import com.cloudpilot.common.security.model.TokenPair;
+import com.cloudpilot.common.security.service.TokenService;
+import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * 认证服务实现
+ */
+@Service
+@RequiredArgsConstructor
+public class AuthServiceImpl implements AuthService {
+
+    private final SystemUserApi systemUserApi;
+    private final PasswordEncoder passwordEncoder;
+    private final TokenService tokenService;
+
+    @Override
+    public TokenPair login(LoginDTO dto) {
+        Result<UserAuthDTO> result = systemUserApi.getByAccount(dto.getAccount());
+        if (result == null || result.getCode() == null) {
+            throw new BusinessException(CommonErrorEnum.SYSTEM_ERROR);
+        }
+        if (!Objects.equals(result.getCode(), CommonErrorEnum.SUCCESS.getCode())) {
+            throw new BusinessException(result.getCode(), StringUtils.defaultIfBlank(result.getMessage(),
+                    CommonErrorEnum.SYSTEM_ERROR.getMessage()));
+        }
+        UserAuthDTO user = result.getData();
+        if (user == null) {
+            throw new BusinessException(CommonErrorEnum.ACCOUNT_ERROR);
+        }
+        if (Boolean.FALSE.equals(user.getStatus())) {
+            throw new BusinessException(CommonErrorEnum.FORBIDDEN_ERROR);
+        }
+        if (!UserType.ADMIN.getCode().equals(user.getType())) {
+            throw new BusinessException(CommonErrorEnum.NO_AUTH_ERROR, "该账号无权登录后台");
+        }
+        if (StringUtils.isBlank(user.getPassword()) || !passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
+            throw new BusinessException(CommonErrorEnum.PASSWORD_ERROR);
+        }
+        LoginUser loginUser = LoginUser.builder()
+                .userId(user.getId())
+                .account(user.getAccount())
+                .userName(user.getUserName())
+                .roles(user.getRoles() == null ? Set.of() : user.getRoles())
+                .permissions(user.getPermissions() == null ? Set.of() : user.getPermissions())
+                .build();
+        return tokenService.createToken(loginUser);
+    }
+
+    @Override
+    public TokenPair refresh(String refreshToken) {
+        return tokenService.refresh(refreshToken);
+    }
+
+    @Override
+    public void logout() {
+        LoginUser loginUser = UserHolder.get();
+        if (loginUser == null) {
+            throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
+        }
+        tokenService.logout(loginUser.getUserId(), loginUser.getDeviceFingerprint());
+    }
+}

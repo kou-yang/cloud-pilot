@@ -25,3 +25,16 @@ management:
     web:
       exposure:
         include: health
+
+security:
+  permit-urls:
+    - /auth/login
+    - /auth/refresh
+    - /actuator/**
+    - /error
+    - /doc.html
+    - /webjars/**
+    - /v3/api-docs/**
+    - /swagger-ui/**
+    - /swagger-resources/**
+    - /favicon.ico

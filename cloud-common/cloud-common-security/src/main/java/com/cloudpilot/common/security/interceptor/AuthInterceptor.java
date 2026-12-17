@@ -1,8 +1,8 @@
 package com.cloudpilot.common.security.interceptor;
 
+import com.cloudpilot.common.base.constant.HeaderConstants;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
-import com.cloudpilot.common.security.constant.SecurityConstants;
 import com.cloudpilot.common.security.context.UserHolder;
 import com.cloudpilot.common.security.model.LoginUser;
 import com.cloudpilot.common.security.service.TokenService;
@@ -37,10 +37,10 @@ public class AuthInterceptor implements HandlerInterceptor {
     }
 
     private String resolveToken(HttpServletRequest request) {
-        String header = request.getHeader(SecurityConstants.AUTHORIZATION_HEADER);
-        if (StringUtils.isBlank(header) || !header.startsWith(SecurityConstants.BEARER_PREFIX)) {
+        String header = request.getHeader(HeaderConstants.AUTHORIZATION);
+        if (StringUtils.isBlank(header) || !header.startsWith(HeaderConstants.BEARER_PREFIX)) {
             throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
         }
-        return header.substring(SecurityConstants.BEARER_PREFIX.length()).trim();
+        return header.substring(HeaderConstants.BEARER_PREFIX.length()).trim();
     }
 }

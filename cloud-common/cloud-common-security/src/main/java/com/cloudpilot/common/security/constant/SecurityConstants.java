@@ -7,10 +7,6 @@ import java.util.List;
  */
 public interface SecurityConstants {
 
-    String AUTHORIZATION_HEADER = "Authorization";
-
-    String BEARER_PREFIX = "Bearer ";
-
     List<String> DEFAULT_PERMIT_URLS = List.of(
             "/actuator/**",
             "/error",
