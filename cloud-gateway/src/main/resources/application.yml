@@ -1,0 +1,43 @@
+server:
+  port: 9999
+  shutdown: graceful
+
+spring:
+  application:
+    name: cloud-gateway
+  profiles:
+    active: @profiles.active@
+  cloud:
+    nacos:
+      username: ${NACOS_USERNAME:nacos}
+      password: ${NACOS_PASSWORD:nacos}
+      discovery:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      config:
+        server-addr: ${spring.cloud.nacos.discovery.server-addr}
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: cloud-auth
+              uri: lb://cloud-auth
+              predicates:
+                - Path=/api/auth/**
+              filters:
+                - StripPrefix=1
+            - id: cloud-system
+              uri: lb://cloud-system
+              predicates:
+                - Path=/api/admin/**
+              filters:
+                - StripPrefix=1
+  config:
+    import:
+      - optional:nacos:application-@profiles.active@.yml
+      - optional:nacos:${spring.application.name}-@profiles.active@.yml
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

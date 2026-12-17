@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.cloudpilot</groupId>
+        <artifactId>cloud-dependencies</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../cloud-dependencies/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>cloud-auth</artifactId>
+    <packaging>jar</packaging>
+
+    <name>cloud-auth</name>
+    <description>认证服务：登录、刷新令牌与登出</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.cloudpilot</groupId>
+            <artifactId>cloud-common-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cloudpilot</groupId>
+            <artifactId>cloud-common-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cloudpilot</groupId>
+            <artifactId>cloud-common-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cloudpilot</groupId>
+            <artifactId>cloud-common-feign</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cloudpilot</groupId>
+            <artifactId>cloud-system-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.alibaba</groupId>
+                    <artifactId>druid-spring-boot-starter</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
