@@ -19,6 +19,8 @@ public interface SecurityConstants {
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-resources/**",
-            "/favicon.ico"
+            "/favicon.ico",
+            // 内部服务调用接口，网关不对外暴露
+            "/inner/**"
     );
 }

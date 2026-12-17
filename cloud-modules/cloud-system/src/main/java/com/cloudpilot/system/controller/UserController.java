@@ -1,0 +1,73 @@
+package com.cloudpilot.system.controller;
+
+import com.cloudpilot.common.base.result.Result;
+import com.cloudpilot.common.base.result.ResultUtils;
+import com.cloudpilot.common.data.model.response.CommonPage;
+import com.cloudpilot.common.security.annotation.PreAuth;
+import com.cloudpilot.common.web.model.request.PrimaryKeyDTO;
+import com.cloudpilot.system.model.dto.UserPageDTO;
+import com.cloudpilot.system.model.dto.UserSaveDTO;
+import com.cloudpilot.system.model.dto.UserUpdateDTO;
+import com.cloudpilot.system.model.vo.UserDetailVO;
+import com.cloudpilot.system.model.vo.UserPageVO;
+import com.cloudpilot.system.service.SysUserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 用户管理接口
+ */
+@Tag(name = "[后台] sys-用户管理")
+@RestController
+@RequestMapping("/admin/user")
+@RequiredArgsConstructor
+public class UserController {
+
+    private final SysUserService userService;
+
+    @Operation(summary = "保存")
+    @PreAuth("hasPermission('user:save')")
+    @PostMapping("/save")
+    public Result<Void> save(@Validated @RequestBody UserSaveDTO dto) {
+        userService.save(dto);
+        return ResultUtils.success();
+    }
+
+    @Operation(summary = "删除")
+    @PreAuth("hasPermission('user:delete')")
+    @PostMapping("/delete")
+    public Result<Void> delete(@Validated @RequestBody PrimaryKeyDTO dto) {
+        userService.remove(dto.id());
+        return ResultUtils.success();
+    }
+
+    @Operation(summary = "更新")
+    @PreAuth("hasPermission('user:update')")
+    @PostMapping("/update")
+    public Result<Void> update(@Validated @RequestBody UserUpdateDTO dto) {
+        userService.update(dto);
+        return ResultUtils.success();
+    }
+
+    @Operation(summary = "分页查询")
+    @PreAuth("hasPermission('user:page')")
+    @PostMapping("/page")
+    public Result<CommonPage<UserPageVO>> page(@Validated @RequestBody UserPageDTO dto) {
+        return ResultUtils.success(userService.page(dto));
+    }
+
+    @Operation(summary = "详情")
+    @PreAuth("hasPermission('user:detail')")
+    @GetMapping("/detail/{id}")
+    public Result<UserDetailVO> getDetail(@PathVariable String id) {
+        return ResultUtils.success(userService.getDetail(id));
+    }
+}

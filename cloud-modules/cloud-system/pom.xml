@@ -34,6 +34,10 @@
             <artifactId>cloud-common-security</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.cloudpilot</groupId>
+            <artifactId>cloud-system-api</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
         </dependency>

@@ -1,14 +1,116 @@
 package com.cloudpilot.system.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudpilot.common.base.exception.BusinessException;
+import com.cloudpilot.common.base.exception.CommonErrorEnum;
+import com.cloudpilot.common.data.model.response.CommonPage;
 import com.cloudpilot.system.entity.SysPermission;
+import com.cloudpilot.system.entity.SysRolePermission;
 import com.cloudpilot.system.mapper.SysPermissionMapper;
+import com.cloudpilot.system.model.dto.PermissionPageDTO;
+import com.cloudpilot.system.model.dto.PermissionSaveDTO;
+import com.cloudpilot.system.model.dto.PermissionUpdateDTO;
+import com.cloudpilot.system.model.vo.PermissionDetailVO;
+import com.cloudpilot.system.model.vo.PermissionPageVO;
 import com.cloudpilot.system.service.SysPermissionService;
+import com.cloudpilot.system.service.SysRolePermissionService;
+import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 /**
  * 权限服务实现
  */
 @Service
+@RequiredArgsConstructor
 public class SysPermissionServiceImpl extends ServiceImpl<SysPermissionMapper, SysPermission> implements SysPermissionService {
+
+    private final SysRolePermissionService rolePermissionService;
+
+    @Override
+    public SysPermission save(PermissionSaveDTO dto) {
+        SysPermission exist = lambdaQuery()
+                .eq(SysPermission::getCode, dto.getCode())
+                .eq(SysPermission::getType, dto.getType())
+                .one();
+        if (exist != null) {
+            throw new BusinessException(CommonErrorEnum.PARAMS_ERROR, "权限标识已存在");
+        }
+        SysPermission entity = new SysPermission();
+        BeanUtils.copyProperties(dto, entity);
+        if (entity.getSort() == null) {
+            entity.setSort(0);
+        }
+        if (entity.getStatus() == null) {
+            entity.setStatus(true);
+        }
+        this.save(entity);
+        return entity;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void remove(String id) {
+        if (!this.removeById(id)) {
+            throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
+        }
+        rolePermissionService.removeBy(SysRolePermission::getPermissionId, id);
+    }
+
+    @Override
+    public SysPermission update(PermissionUpdateDTO dto) {
+        SysPermission old = getById(dto.getId());
+        if (old == null) {
+            throw new BusinessException(CommonErrorEnum.NOT_FOUND_ERROR);
+        }
+        SysPermission entity = new SysPermission();
+        BeanUtils.copyProperties(dto, entity);
+        if (!this.updateById(entity)) {
+            throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        }
+        return entity;
+    }
+
+    @Override
+    public CommonPage<PermissionPageVO> page(PermissionPageDTO dto) {
+        Page<SysPermission> page = dto.startMpPage(SysPermission.class);
+        page = lambdaQuery()
+                .like(StringUtils.isNotBlank(dto.getName()), SysPermission::getName, dto.getName())
+                .like(StringUtils.isNotBlank(dto.getCode()), SysPermission::getCode, dto.getCode())
+                .eq(StringUtils.isNotBlank(dto.getType()), SysPermission::getType, dto.getType())
+                .eq(dto.getStatus() != null, SysPermission::getStatus, dto.getStatus())
+                .orderByAsc(SysPermission::getSort)
+                .page(page);
+        List<PermissionPageVO> records = page.getRecords().stream().map(entity -> {
+            PermissionPageVO vo = new PermissionPageVO();
+            BeanUtils.copyProperties(entity, vo);
+            return vo;
+        }).toList();
+        return CommonPage.restPage(records, page.getTotal());
+    }
+
+    @Override
+    public PermissionDetailVO getDetail(String id) {
+        SysPermission entity = getById(id);
+        if (entity == null) {
+            return null;
+        }
+        PermissionDetailVO vo = new PermissionDetailVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
+    }
+
+    @Override
+    public List<SysPermission> all(String type, Boolean status) {
+        return lambdaQuery()
+                .eq(StringUtils.isNotBlank(type), SysPermission::getType, type)
+                .eq(status != null, SysPermission::getStatus, status)
+                .orderByAsc(SysPermission::getSort)
+                .list();
+    }
 }

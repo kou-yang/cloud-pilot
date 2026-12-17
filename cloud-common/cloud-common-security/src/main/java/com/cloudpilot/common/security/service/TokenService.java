@@ -29,6 +29,9 @@ public class TokenService {
     private final JwtProperties jwtProperties;
     private final RedisService redisService;
 
+    /**
+     * 创建访问令牌和刷新令牌并写入 Redis，每次调用生成新的设备指纹
+     */
     public TokenPair createToken(LoginUser loginUser) {
         if (loginUser == null || StringUtils.isBlank(loginUser.getUserId())) {
             throw new IllegalArgumentException("用户信息不能为空");
@@ -37,6 +40,9 @@ public class TokenService {
         return createToken(loginUser, UUID.randomUUID().toString());
     }
 
+    /**
+     * 校验访问令牌，返回当前登录用户信息
+     */
     public LoginUser verifyAccessToken(String accessToken) {
         if (StringUtils.isBlank(accessToken)) {
             throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
@@ -60,6 +66,9 @@ public class TokenService {
         return loginUser;
     }
 
+    /**
+     * 刷新令牌，在同一设备指纹内轮换访问令牌和刷新令牌
+     */
     public TokenPair refresh(String refreshToken) {
         if (StringUtils.isBlank(refreshToken)) {
             throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
@@ -87,6 +96,9 @@ public class TokenService {
         return createToken(loginUser, deviceFingerprint);
     }
 
+    /**
+     * 注销指定设备指纹的登录状态
+     */
     public void logout(String userId, String deviceFingerprint) {
         if (StringUtils.isAnyBlank(userId, deviceFingerprint)) {
             return;
