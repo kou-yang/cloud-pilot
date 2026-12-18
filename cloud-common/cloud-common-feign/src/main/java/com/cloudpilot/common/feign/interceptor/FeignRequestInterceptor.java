@@ -1,6 +1,7 @@
 package com.cloudpilot.common.feign.interceptor;
 
 import com.cloudpilot.common.base.constant.HeaderConstants;
+import com.cloudpilot.common.base.constant.TraceConstants;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,8 +15,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  */
 public class FeignRequestInterceptor implements RequestInterceptor {
 
-    private static final String MDC_TRACE_ID = "traceId";
-
     @Override
     public void apply(RequestTemplate template) {
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
@@ -28,12 +27,12 @@ public class FeignRequestInterceptor implements RequestInterceptor {
         if (StringUtils.isNotBlank(authorization)) {
             template.header(HeaderConstants.AUTHORIZATION, authorization);
         }
-        String traceId = request.getHeader(HeaderConstants.TRACE_ID);
+        String traceId = request.getHeader(TraceConstants.TRACE_ID_HEADER);
         if (StringUtils.isBlank(traceId)) {
-            traceId = MDC.get(MDC_TRACE_ID);
+            traceId = MDC.get(TraceConstants.TRACE_ID_MDC_KEY);
         }
         if (StringUtils.isNotBlank(traceId)) {
-            template.header(HeaderConstants.TRACE_ID, traceId);
+            template.header(TraceConstants.TRACE_ID_HEADER, traceId);
         }
         template.header(HeaderConstants.INTERNAL_REQUEST, "true");
     }

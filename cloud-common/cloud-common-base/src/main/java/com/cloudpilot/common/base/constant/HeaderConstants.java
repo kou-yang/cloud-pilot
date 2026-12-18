@@ -9,7 +9,5 @@ public interface HeaderConstants {
 
     String BEARER_PREFIX = "Bearer ";
 
-    String TRACE_ID = "X-Trace-Id";
-
     String INTERNAL_REQUEST = "X-Internal-Request";
 }

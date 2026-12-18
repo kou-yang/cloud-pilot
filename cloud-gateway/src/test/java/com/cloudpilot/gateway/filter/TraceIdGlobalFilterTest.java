@@ -1,6 +1,7 @@
 package com.cloudpilot.gateway.filter;
 
 import com.cloudpilot.common.base.constant.HeaderConstants;
+import com.cloudpilot.common.base.constant.TraceConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -33,10 +34,10 @@ class TraceIdGlobalFilterTest {
         filter.filter(exchange, chain).block();
 
         ServerWebExchange mutated = captured.get();
-        String traceId = mutated.getRequest().getHeaders().getFirst(HeaderConstants.TRACE_ID);
+        String traceId = mutated.getRequest().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER);
         assertThat(traceId).isNotBlank();
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.INTERNAL_REQUEST)).isNull();
-        assertThat(exchange.getResponse().getHeaders().getFirst(HeaderConstants.TRACE_ID)).isEqualTo(traceId);
+        assertThat(exchange.getResponse().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER)).isEqualTo(traceId);
     }
 
     @Test
@@ -48,10 +49,10 @@ class TraceIdGlobalFilterTest {
             return Mono.empty();
         });
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/test")
-                .header(HeaderConstants.TRACE_ID, "trace-1").build());
+                .header(TraceConstants.TRACE_ID_HEADER, "trace-1").build());
 
         filter.filter(exchange, chain).block();
 
-        assertThat(captured.get().getRequest().getHeaders().getFirst(HeaderConstants.TRACE_ID)).isEqualTo("trace-1");
+        assertThat(captured.get().getRequest().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER)).isEqualTo("trace-1");
     }
 }
