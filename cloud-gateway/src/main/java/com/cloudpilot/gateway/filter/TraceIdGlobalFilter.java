@@ -15,7 +15,7 @@ import reactor.core.publisher.Mono;
 import java.util.UUID;
 
 /**
- * traceId 注入过滤器，同时清理外部传入的内部调用标识
+ * traceId 注入过滤器，同时清理外部传入的内部调用请求头
  */
 @Component
 @RequiredArgsConstructor
@@ -31,6 +31,7 @@ public class TraceIdGlobalFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest().mutate()
                 .headers(headers -> {
                     headers.remove(HeaderConstants.INTERNAL_REQUEST);
+                    headers.remove(HeaderConstants.INTERNAL_TOKEN);
                     headers.set(TraceConstants.TRACE_ID_HEADER, finalTraceId);
                 })
                 .build();

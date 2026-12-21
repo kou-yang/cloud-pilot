@@ -1,5 +1,6 @@
 package com.cloudpilot.common.feign.config;
 
+import com.cloudpilot.common.base.config.InternalProperties;
 import com.cloudpilot.common.feign.interceptor.FeignRequestInterceptor;
 import feign.RequestInterceptor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -18,7 +19,7 @@ public class CloudFeignAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public FeignRequestInterceptor feignRequestInterceptor() {
-        return new FeignRequestInterceptor();
+    public FeignRequestInterceptor feignRequestInterceptor(InternalProperties internalProperties) {
+        return new FeignRequestInterceptor(internalProperties);
     }
 }

@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Bean;
  * 公共基础模块自动装配
  */
 @AutoConfiguration
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, InternalProperties.class})
 public class CloudBaseAutoConfiguration {
 
     @Bean

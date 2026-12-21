@@ -12,9 +12,7 @@ import com.cloudpilot.common.security.context.UserHolder;
 import com.cloudpilot.common.security.model.LoginUser;
 import com.cloudpilot.system.entity.*;
 import com.cloudpilot.system.mapper.SysUserMapper;
-import com.cloudpilot.system.model.dto.UserPageDTO;
-import com.cloudpilot.system.model.dto.UserSaveDTO;
-import com.cloudpilot.system.model.dto.UserUpdateDTO;
+import com.cloudpilot.system.model.dto.*;
 import com.cloudpilot.system.model.vo.UserDetailVO;
 import com.cloudpilot.system.model.vo.UserInfoVO;
 import com.cloudpilot.system.model.vo.UserPageVO;
@@ -161,5 +159,41 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         vo.setRoles(loginUser.getRoles() == null ? Set.of() : loginUser.getRoles());
         vo.setPermissions(loginUser.getPermissions() == null ? Set.of() : loginUser.getPermissions());
         return vo;
+    }
+
+    @Override
+    public void changePassword(UserChangePasswordDTO dto) {
+        LoginUser loginUser = UserHolder.get();
+        if (loginUser == null) {
+            throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
+        }
+        SysUser user = getById(loginUser.getUserId());
+        if (user == null) {
+            throw new BusinessException(CommonErrorEnum.NOT_FOUND_ERROR);
+        }
+        if (StringUtils.isBlank(user.getPassword())
+                || !passwordEncoder.matches(dto.getOldPassword(), user.getPassword())) {
+            throw new BusinessException(CommonErrorEnum.PARAMS_ERROR, "原密码错误");
+        }
+        SysUser update = new SysUser();
+        update.setId(user.getId());
+        update.setPassword(passwordEncoder.encode(dto.getNewPassword()));
+        if (!this.updateById(update)) {
+            throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        }
+    }
+
+    @Override
+    public void resetPassword(UserResetPasswordDTO dto) {
+        SysUser user = getById(dto.getUserId());
+        if (user == null) {
+            throw new BusinessException(CommonErrorEnum.NOT_FOUND_ERROR);
+        }
+        SysUser update = new SysUser();
+        update.setId(user.getId());
+        update.setPassword(passwordEncoder.encode(dto.getNewPassword()));
+        if (!this.updateById(update)) {
+            throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        }
     }
 }

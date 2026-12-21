@@ -6,6 +6,7 @@ import com.cloudpilot.common.redis.service.RedisService;
 import com.cloudpilot.common.security.aspect.PreAuthAspect;
 import com.cloudpilot.common.security.auth.BaseAuthFun;
 import com.cloudpilot.common.security.interceptor.AuthInterceptor;
+import com.cloudpilot.common.security.interceptor.InternalAuthInterceptor;
 import com.cloudpilot.common.security.service.TokenService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -28,6 +29,7 @@ class CloudSecurityAutoConfigurationTest {
             assertThat(context).hasSingleBean(JwtUtils.class);
             assertThat(context).hasSingleBean(TokenService.class);
             assertThat(context).hasSingleBean(AuthInterceptor.class);
+            assertThat(context).hasSingleBean(InternalAuthInterceptor.class);
             assertThat(context).hasSingleBean(BaseAuthFun.class);
             assertThat(context).hasSingleBean(PreAuthAspect.class);
             assertThat(context).hasSingleBean(PasswordEncoder.class);

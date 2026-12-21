@@ -5,9 +5,7 @@ import com.cloudpilot.common.base.result.ResultUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
 import com.cloudpilot.common.security.annotation.PreAuth;
 import com.cloudpilot.common.web.model.request.PrimaryKeyDTO;
-import com.cloudpilot.system.model.dto.UserPageDTO;
-import com.cloudpilot.system.model.dto.UserSaveDTO;
-import com.cloudpilot.system.model.dto.UserUpdateDTO;
+import com.cloudpilot.system.model.dto.*;
 import com.cloudpilot.system.model.vo.UserDetailVO;
 import com.cloudpilot.system.model.vo.UserInfoVO;
 import com.cloudpilot.system.model.vo.UserPageVO;
@@ -71,5 +69,20 @@ public class UserController {
     @GetMapping("/info")
     public Result<UserInfoVO> getCurrentUserInfo() {
         return ResultUtils.success(userService.getCurrentUserInfo());
+    }
+
+    @Operation(summary = "修改密码")
+    @PostMapping("/changePassword")
+    public Result<Void> changePassword(@Validated @RequestBody UserChangePasswordDTO dto) {
+        userService.changePassword(dto);
+        return ResultUtils.success();
+    }
+
+    @Operation(summary = "重置密码")
+    @PreAuth("hasPermission('user:resetPassword')")
+    @PostMapping("/resetPassword")
+    public Result<Void> resetPassword(@Validated @RequestBody UserResetPasswordDTO dto) {
+        userService.resetPassword(dto);
+        return ResultUtils.success();
     }
 }

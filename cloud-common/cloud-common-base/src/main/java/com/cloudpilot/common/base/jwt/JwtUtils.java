@@ -22,6 +22,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class JwtUtils {
 
+    private static final String CLAIM_TOKEN_TYPE = "tokenType";
+    private static final String CLAIM_DEVICE_FINGERPRINT = "deviceFingerprint";
+
     private final JwtProperties properties;
 
     public String createAccessToken(String userId, String deviceFingerprint) {
@@ -48,7 +51,7 @@ public class JwtUtils {
                 .withIssuer(properties.getIssuer())
                 .build()
                 .verify(token);
-        String tokenType = jwt.getClaim(JwtConstants.CLAIM_TOKEN_TYPE).asString();
+        String tokenType = jwt.getClaim(CLAIM_TOKEN_TYPE).asString();
         if (StringUtils.isBlank(tokenType) || !expectedType.getValue().equalsIgnoreCase(tokenType)) {
             throw new JWTVerificationException("token 类型不匹配");
         }
@@ -60,7 +63,7 @@ public class JwtUtils {
     }
 
     public String getDeviceFingerprint(DecodedJWT jwt) {
-        return jwt.getClaim(JwtConstants.CLAIM_DEVICE_FINGERPRINT).asString();
+        return jwt.getClaim(CLAIM_DEVICE_FINGERPRINT).asString();
     }
 
     public String getTokenId(DecodedJWT jwt) {
@@ -78,8 +81,8 @@ public class JwtUtils {
                 .withIssuedAt(Date.from(now))
                 .withExpiresAt(Date.from(now.plus(ttl)))
                 .withJWTId(UUID.randomUUID().toString())
-                .withClaim(JwtConstants.CLAIM_TOKEN_TYPE, tokenType.getValue())
-                .withClaim(JwtConstants.CLAIM_DEVICE_FINGERPRINT, deviceFingerprint);
+                .withClaim(CLAIM_TOKEN_TYPE, tokenType.getValue())
+                .withClaim(CLAIM_DEVICE_FINGERPRINT, deviceFingerprint);
         return builder.sign(Algorithm.HMAC256(properties.getSecret()));
     }
 }

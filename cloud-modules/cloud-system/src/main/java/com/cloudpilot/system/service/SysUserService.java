@@ -4,9 +4,7 @@ import com.cloudpilot.api.system.dto.UserAuthDTO;
 import com.cloudpilot.common.data.model.response.CommonPage;
 import com.cloudpilot.common.data.service.BaseService;
 import com.cloudpilot.system.entity.SysUser;
-import com.cloudpilot.system.model.dto.UserPageDTO;
-import com.cloudpilot.system.model.dto.UserSaveDTO;
-import com.cloudpilot.system.model.dto.UserUpdateDTO;
+import com.cloudpilot.system.model.dto.*;
 import com.cloudpilot.system.model.vo.UserDetailVO;
 import com.cloudpilot.system.model.vo.UserInfoVO;
 import com.cloudpilot.system.model.vo.UserPageVO;
@@ -57,4 +55,14 @@ public interface SysUserService extends BaseService<SysUser> {
      * 查询当前登录用户信息
      */
     UserInfoVO getCurrentUserInfo();
+
+    /**
+     * 修改当前登录用户密码
+     */
+    void changePassword(UserChangePasswordDTO dto);
+
+    /**
+     * 管理员重置指定用户密码
+     */
+    void resetPassword(UserResetPasswordDTO dto);
 }

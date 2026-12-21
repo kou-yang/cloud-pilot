@@ -64,6 +64,13 @@ public class RedisService {
         return (T) redisTemplate.opsForHash().get(key, hashKey);
     }
 
+    /**
+     * 原子递增，返回递增后的值
+     */
+    public Long increment(String key, long delta) {
+        return redisTemplate.opsForValue().increment(key, delta);
+    }
+
     public List<String> scan(String pattern, long count) {
         ScanOptions options = ScanOptions.scanOptions().match(pattern).count(count).build();
         List<String> keys = new ArrayList<>();

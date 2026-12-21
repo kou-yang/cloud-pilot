@@ -1,5 +1,6 @@
 package com.cloudpilot.common.security.config;
 
+import com.cloudpilot.common.base.config.InternalProperties;
 import com.cloudpilot.common.base.jwt.JwtProperties;
 import com.cloudpilot.common.base.jwt.JwtUtils;
 import com.cloudpilot.common.redis.config.CloudRedisAutoConfiguration;
@@ -7,6 +8,7 @@ import com.cloudpilot.common.redis.service.RedisService;
 import com.cloudpilot.common.security.aspect.PreAuthAspect;
 import com.cloudpilot.common.security.auth.BaseAuthFun;
 import com.cloudpilot.common.security.interceptor.AuthInterceptor;
+import com.cloudpilot.common.security.interceptor.InternalAuthInterceptor;
 import com.cloudpilot.common.security.service.TokenService;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -18,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -27,6 +30,8 @@ import java.util.List;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(SecurityProperties.class)
 public class CloudSecurityAutoConfiguration {
+
+    private static final List<String> INTERNAL_URL_PATTERNS = List.of("/inner/**");
 
     @Bean
     @ConditionalOnMissingBean
@@ -47,17 +52,31 @@ public class CloudSecurityAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean
+    public InternalAuthInterceptor internalAuthInterceptor(InternalProperties internalProperties) {
+        return new InternalAuthInterceptor(internalProperties);
+    }
+
+    @Bean
     @ConditionalOnMissingBean(name = "securityWebMvcConfigurer")
-    public WebMvcConfigurer securityWebMvcConfigurer(AuthInterceptor authInterceptor, SecurityProperties securityProperties) {
+    public WebMvcConfigurer securityWebMvcConfigurer(AuthInterceptor authInterceptor,
+                                                      InternalAuthInterceptor internalAuthInterceptor,
+                                                      SecurityProperties securityProperties) {
         return new WebMvcConfigurer() {
             @Override
             public void addInterceptors(InterceptorRegistry registry) {
-                List<String> permitUrls = securityProperties.getPermitUrls();
-                String[] excludes = permitUrls == null ? new String[0] : permitUrls.toArray(String[]::new);
+                List<String> excludes = new ArrayList<>();
+                if (securityProperties.getPermitUrls() != null) {
+                    excludes.addAll(securityProperties.getPermitUrls());
+                }
+                excludes.addAll(INTERNAL_URL_PATTERNS);
                 registry.addInterceptor(authInterceptor)
                         .order(1)
                         .addPathPatterns("/**")
-                        .excludePathPatterns(excludes);
+                        .excludePathPatterns(excludes.toArray(String[]::new));
+                registry.addInterceptor(internalAuthInterceptor)
+                        .order(1)
+                        .addPathPatterns(INTERNAL_URL_PATTERNS.toArray(String[]::new));
             }
         };
     }

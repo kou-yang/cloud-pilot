@@ -10,4 +10,6 @@ public interface HeaderConstants {
     String BEARER_PREFIX = "Bearer ";
 
     String INTERNAL_REQUEST = "X-Internal-Request";
+
+    String INTERNAL_TOKEN = "X-Internal-Token";
 }

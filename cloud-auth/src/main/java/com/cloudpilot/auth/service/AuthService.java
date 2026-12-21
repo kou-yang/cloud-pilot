@@ -1,6 +1,7 @@
 package com.cloudpilot.auth.service;
 
 import com.cloudpilot.auth.model.dto.LoginDTO;
+import com.cloudpilot.auth.model.vo.AuthUserInfoVO;
 import com.cloudpilot.common.security.model.TokenPair;
 
 /**
@@ -22,4 +23,9 @@ public interface AuthService {
      * 注销当前设备登录状态
      */
     void logout();
+
+    /**
+     * 查询当前登录用户信息
+     */
+    AuthUserInfoVO getCurrentUserInfo();
 }

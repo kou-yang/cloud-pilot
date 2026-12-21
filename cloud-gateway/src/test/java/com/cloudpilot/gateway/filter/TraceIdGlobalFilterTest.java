@@ -21,7 +21,7 @@ class TraceIdGlobalFilterTest {
     private final TraceIdGlobalFilter filter = new TraceIdGlobalFilter();
 
     @Test
-    void shouldGenerateTraceIdAndRemoveInternalHeader() {
+    void shouldGenerateTraceIdAndRemoveInternalHeaders() {
         AtomicReference<ServerWebExchange> captured = new AtomicReference<>();
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any())).thenAnswer(invocation -> {
@@ -29,7 +29,8 @@ class TraceIdGlobalFilterTest {
             return Mono.empty();
         });
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/test")
-                .header(HeaderConstants.INTERNAL_REQUEST, "true").build());
+                .header(HeaderConstants.INTERNAL_REQUEST, "true")
+                .header(HeaderConstants.INTERNAL_TOKEN, "fake-secret").build());
 
         filter.filter(exchange, chain).block();
 
@@ -37,6 +38,7 @@ class TraceIdGlobalFilterTest {
         String traceId = mutated.getRequest().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER);
         assertThat(traceId).isNotBlank();
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.INTERNAL_REQUEST)).isNull();
+        assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.INTERNAL_TOKEN)).isNull();
         assertThat(exchange.getResponse().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER)).isEqualTo(traceId);
     }
 

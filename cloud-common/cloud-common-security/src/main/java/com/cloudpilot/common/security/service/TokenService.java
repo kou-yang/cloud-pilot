@@ -8,7 +8,6 @@ import com.cloudpilot.common.base.jwt.JwtProperties;
 import com.cloudpilot.common.base.jwt.JwtTokenType;
 import com.cloudpilot.common.base.jwt.JwtUtils;
 import com.cloudpilot.common.redis.service.RedisService;
-import com.cloudpilot.common.security.constant.AuthRedisKey;
 import com.cloudpilot.common.security.model.LoginUser;
 import com.cloudpilot.common.security.model.TokenPair;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +23,22 @@ import java.util.UUID;
  */
 @RequiredArgsConstructor
 public class TokenService {
+
+    private enum AuthRedisKey {
+        ACCESS_TOKEN("cloudpilot:auth:access:"),
+        REFRESH_TOKEN("cloudpilot:auth:refresh:"),
+        LOGIN_USER("cloudpilot:auth:login:");
+
+        private final String prefix;
+
+        AuthRedisKey(String prefix) {
+            this.prefix = prefix;
+        }
+
+        String key(String userId, String deviceFingerprint) {
+            return prefix + userId + ":" + deviceFingerprint;
+        }
+    }
 
     private final JwtUtils jwtUtils;
     private final JwtProperties jwtProperties;

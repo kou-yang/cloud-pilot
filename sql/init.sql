@@ -143,7 +143,8 @@ values ('1', '用户保存', 'user:save', 'api'),
        ('31', '日志删除', 'log:delete', 'api'),
        ('32', '日志批量删除', 'log:batchDelete', 'api'),
        ('33', '日志分页查询', 'log:page', 'api'),
-       ('34', '日志游标分页查询', 'log:pageCursor', 'api');
+       ('34', '日志游标分页查询', 'log:pageCursor', 'api'),
+       ('35', '用户重置密码', 'user:resetPassword', 'api');
 
 -- 管理员角色绑定全部接口权限
 insert into sys_role_permission (id, type, role_id, permission_id)
@@ -155,4 +156,4 @@ values ('rp01', 'api', '1', '1'), ('rp02', 'api', '1', '2'), ('rp03', 'api', '1'
        ('rp21', 'api', '1', '21'), ('rp22', 'api', '1', '22'), ('rp23', 'api', '1', '23'), ('rp24', 'api', '1', '24'),
        ('rp25', 'api', '1', '25'), ('rp26', 'api', '1', '26'), ('rp27', 'api', '1', '27'), ('rp28', 'api', '1', '28'),
        ('rp29', 'api', '1', '29'), ('rp30', 'api', '1', '30'), ('rp31', 'api', '1', '31'), ('rp32', 'api', '1', '32'),
-       ('rp33', 'api', '1', '33'), ('rp34', 'api', '1', '34');
+       ('rp33', 'api', '1', '33'), ('rp34', 'api', '1', '34'), ('rp35', 'api', '1', '35');

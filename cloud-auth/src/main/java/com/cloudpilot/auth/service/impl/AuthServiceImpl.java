@@ -4,6 +4,7 @@ import com.cloudpilot.api.system.dto.UserAuthDTO;
 import com.cloudpilot.api.system.enums.UserType;
 import com.cloudpilot.api.system.feign.SystemUserApi;
 import com.cloudpilot.auth.model.dto.LoginDTO;
+import com.cloudpilot.auth.model.vo.AuthUserInfoVO;
 import com.cloudpilot.auth.service.AuthService;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
@@ -76,5 +77,20 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
         }
         tokenService.logout(loginUser.getUserId(), loginUser.getDeviceFingerprint());
+    }
+
+    @Override
+    public AuthUserInfoVO getCurrentUserInfo() {
+        LoginUser loginUser = UserHolder.get();
+        if (loginUser == null) {
+            throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
+        }
+        AuthUserInfoVO vo = new AuthUserInfoVO();
+        vo.setUserId(loginUser.getUserId());
+        vo.setAccount(loginUser.getAccount());
+        vo.setUserName(loginUser.getUserName());
+        vo.setRoles(loginUser.getRoles() == null ? Set.of() : loginUser.getRoles());
+        vo.setPermissions(loginUser.getPermissions() == null ? Set.of() : loginUser.getPermissions());
+        return vo;
     }
 }

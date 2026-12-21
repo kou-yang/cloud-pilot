@@ -23,7 +23,7 @@ class JwtUtilsTest {
         assertThat(jwtUtils.getUserId(jwt)).isEqualTo("1");
         assertThat(jwtUtils.getDeviceFingerprint(jwt)).isEqualTo("device-1");
         assertThat(jwt.getIssuer()).isEqualTo("cloud-pilot-test");
-        assertThat(jwt.getClaim(JwtConstants.CLAIM_TOKEN_TYPE).asString()).isEqualTo("access");
+        assertThat(jwt.getClaim("tokenType").asString()).isEqualTo("access");
         assertThat(jwt.getExpiresAt()).isNotNull();
         assertThat(jwt.getId()).isNotBlank();
     }

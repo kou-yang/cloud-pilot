@@ -2,6 +2,7 @@ package com.cloudpilot.auth.controller;
 
 import com.cloudpilot.auth.model.dto.LoginDTO;
 import com.cloudpilot.auth.model.dto.RefreshTokenDTO;
+import com.cloudpilot.auth.model.vo.AuthUserInfoVO;
 import com.cloudpilot.auth.service.AuthService;
 import com.cloudpilot.common.base.result.Result;
 import com.cloudpilot.common.base.result.ResultUtils;
@@ -10,10 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 认证接口
@@ -43,5 +41,11 @@ public class AuthController {
     public Result<Void> logout() {
         authService.logout();
         return ResultUtils.success();
+    }
+
+    @Operation(summary = "当前登录用户信息")
+    @GetMapping("/info")
+    public Result<AuthUserInfoVO> getCurrentUserInfo() {
+        return ResultUtils.success(authService.getCurrentUserInfo());
     }
 }
