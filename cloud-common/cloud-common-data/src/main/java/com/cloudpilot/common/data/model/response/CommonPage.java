@@ -1,6 +1,7 @@
 package com.cloudpilot.common.data.model.response;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,10 +17,13 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(description = "通用分页结果")
 public class CommonPage<T> {
 
+    @Schema(description = "当前页数据")
     private List<T> records;
 
+    @Schema(description = "总记录数")
     private Long total;
 
     public static <T> CommonPage<T> restPage(List<T> list, Long total) {

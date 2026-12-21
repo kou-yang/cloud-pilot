@@ -8,12 +8,15 @@ import com.cloudpilot.api.system.enums.UserType;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
 import com.cloudpilot.common.data.model.response.CommonPage;
+import com.cloudpilot.common.security.context.UserHolder;
+import com.cloudpilot.common.security.model.LoginUser;
 import com.cloudpilot.system.entity.*;
 import com.cloudpilot.system.mapper.SysUserMapper;
 import com.cloudpilot.system.model.dto.UserPageDTO;
 import com.cloudpilot.system.model.dto.UserSaveDTO;
 import com.cloudpilot.system.model.dto.UserUpdateDTO;
 import com.cloudpilot.system.model.vo.UserDetailVO;
+import com.cloudpilot.system.model.vo.UserInfoVO;
 import com.cloudpilot.system.model.vo.UserPageVO;
 import com.cloudpilot.system.service.*;
 import lombok.RequiredArgsConstructor;
@@ -141,5 +144,22 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
                 .roles(roleCodes)
                 .permissions(permissionCodes)
                 .build();
+    }
+
+    @Override
+    public UserInfoVO getCurrentUserInfo() {
+        LoginUser loginUser = UserHolder.get();
+        if (loginUser == null) {
+            throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
+        }
+        SysUser user = getById(loginUser.getUserId());
+        if (user == null) {
+            throw new BusinessException(CommonErrorEnum.NOT_FOUND_ERROR);
+        }
+        UserInfoVO vo = new UserInfoVO();
+        BeanUtils.copyProperties(user, vo);
+        vo.setRoles(loginUser.getRoles() == null ? Set.of() : loginUser.getRoles());
+        vo.setPermissions(loginUser.getPermissions() == null ? Set.of() : loginUser.getPermissions());
+        return vo;
     }
 }

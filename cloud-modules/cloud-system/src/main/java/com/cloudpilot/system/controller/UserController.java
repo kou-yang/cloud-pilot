@@ -9,18 +9,14 @@ import com.cloudpilot.system.model.dto.UserPageDTO;
 import com.cloudpilot.system.model.dto.UserSaveDTO;
 import com.cloudpilot.system.model.dto.UserUpdateDTO;
 import com.cloudpilot.system.model.vo.UserDetailVO;
+import com.cloudpilot.system.model.vo.UserInfoVO;
 import com.cloudpilot.system.model.vo.UserPageVO;
 import com.cloudpilot.system.service.SysUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 用户管理接口
@@ -69,5 +65,11 @@ public class UserController {
     @GetMapping("/detail/{id}")
     public Result<UserDetailVO> getDetail(@PathVariable String id) {
         return ResultUtils.success(userService.getDetail(id));
+    }
+
+    @Operation(summary = "当前用户信息")
+    @GetMapping("/info")
+    public Result<UserInfoVO> getCurrentUserInfo() {
+        return ResultUtils.success(userService.getCurrentUserInfo());
     }
 }

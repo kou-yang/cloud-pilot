@@ -8,6 +8,7 @@ import com.cloudpilot.system.model.dto.UserPageDTO;
 import com.cloudpilot.system.model.dto.UserSaveDTO;
 import com.cloudpilot.system.model.dto.UserUpdateDTO;
 import com.cloudpilot.system.model.vo.UserDetailVO;
+import com.cloudpilot.system.model.vo.UserInfoVO;
 import com.cloudpilot.system.model.vo.UserPageVO;
 
 /**
@@ -51,4 +52,9 @@ public interface SysUserService extends BaseService<SysUser> {
      * 根据账号查询认证信息（含角色和权限），供认证服务登录使用
      */
     UserAuthDTO getAuthUserByAccount(String account);
+
+    /**
+     * 查询当前登录用户信息
+     */
+    UserInfoVO getCurrentUserInfo();
 }
