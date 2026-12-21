@@ -1,0 +1,62 @@
+server:
+  port: 9999
+  shutdown: graceful
+
+spring:
+  config:
+    import:
+      - optional:nacos:application-prod.yml
+      - optional:nacos:${spring.application.name}-prod.yml
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowedOriginPatterns:
+                  - "*"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - "*"
+                allowCredentials: true
+                maxAge: 3600
+          routes:
+            - id: cloud-auth
+              uri: lb://cloud-auth
+              predicates:
+                - Path=/api/auth/**
+              filters:
+                - RewritePath=/api/auth/v3/api-docs(?<rest>.*), /v3/api-docs$\{rest}
+                - RewritePath=/api/auth/(?<segment>.*), /auth/$\{segment}
+            - id: cloud-system
+              uri: lb://cloud-system
+              predicates:
+                - Path=/api/admin/**
+              filters:
+                - RewritePath=/api/admin/v3/api-docs(?<rest>.*), /v3/api-docs$\{rest}
+                - RewritePath=/api/admin/(?<segment>.*), /admin/$\{segment}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+knife4j:
+  gateway:
+    enabled: false
+
+gateway:
+  auth:
+    whitelist:
+      - /api/auth/login
+      - /api/auth/refresh
+      - /actuator/**
+      - /error

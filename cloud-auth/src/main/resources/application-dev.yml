@@ -1,0 +1,42 @@
+server:
+  port: 8100
+  shutdown: graceful
+
+spring:
+  config:
+    import:
+      - optional:nacos:application-dev.yml
+      - optional:nacos:${spring.application.name}-dev.yml
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: "${REDIS_PASSWORD:}"
+      database: ${REDIS_DATABASE:0}
+      timeout: 5s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-}] %logger{36} - %msg%n"
+
+knife4j:
+  enable: true
+
+security:
+  permit-urls:
+    - /auth/login
+    - /auth/refresh
+    - /actuator/**
+    - /error
+    - /doc.html
+    - /webjars/**
+    - /v3/api-docs/**
+    - /swagger-ui/**
+    - /swagger-resources/**
+    - /favicon.ico

@@ -20,6 +20,10 @@ public class GatewayAuthProperties {
             "/api/auth/login",
             "/api/auth/refresh",
             "/actuator/**",
-            "/error"
+            "/error",
+            "/doc.html",
+            "/webjars/**",
+            "/v3/api-docs/**",
+            "/api/*/v3/api-docs/**"
     ));
 }

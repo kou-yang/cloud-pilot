@@ -17,12 +17,11 @@
     <description>Global Dependency Management</description>
 
     <properties>
-        <profiles.active>dev</profiles.active>
         <spring-cloud.version>2025.0.3</spring-cloud.version>
         <spring-cloud-alibaba.version>2025.0.0.0</spring-cloud-alibaba.version>
         <mybatis-plus.version>3.5.12</mybatis-plus.version>
         <druid.version>1.2.27</druid.version>
-        <knife4j.version>4.5.0</knife4j.version>
+        <knife4j.version>5.0.0</knife4j.version>
         <springdoc.version>2.10.2</springdoc.version>
         <redisson.version>3.50.0</redisson.version>
         <java-jwt.version>4.4.0</java-jwt.version>
@@ -31,6 +30,24 @@
         <commons-collections4.version>4.4</commons-collections4.version>
         <swagger-annotations.version>2.2.56</swagger-annotations.version>
     </properties>
+
+    <profiles>
+        <profile>
+            <id>dev</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <properties>
+                <profiles.active>dev</profiles.active>
+            </properties>
+        </profile>
+        <profile>
+            <id>prod</id>
+            <properties>
+                <profiles.active>prod</profiles.active>
+            </properties>
+        </profile>
+    </profiles>
 
     <dependencyManagement>
         <dependencies>
@@ -123,11 +140,16 @@
                 <version>${knife4j.version}</version>
             </dependency>
             <dependency>
+                <groupId>com.github.xiaoymin</groupId>
+                <artifactId>knife4j-gateway-spring-boot-starter</artifactId>
+                <version>${knife4j.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>io.swagger.core.v3</groupId>
                 <artifactId>swagger-annotations-jakarta</artifactId>
                 <version>${swagger-annotations.version}</version>
             </dependency>
-            <!-- Knife4j 4.5.0 默认带的 springdoc 2.3.0 不兼容 Spring Boot 3.5，显式对齐 -->
+            <!-- Knife4j 5.0.0 对齐 springdoc 2.10.2（兼容 Spring Boot 3.5） -->
             <dependency>
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>

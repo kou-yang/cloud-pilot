@@ -34,7 +34,7 @@ public class RequestLogAspect {
             log.info("{} {} -> {} cost={}ms", httpMethod, uri, handler, System.currentTimeMillis() - start);
             return result;
         } catch (Throwable e) {
-            log.warn("{} {} -> {} cost={}ms error={}", httpMethod, uri, handler,
+            log.error("{} {} -> {} cost={}ms error={}", httpMethod, uri, handler,
                     System.currentTimeMillis() - start, e.getMessage());
             throw e;
         }

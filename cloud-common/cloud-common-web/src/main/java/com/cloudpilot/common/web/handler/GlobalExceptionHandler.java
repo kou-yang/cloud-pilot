@@ -8,6 +8,7 @@ import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.validation.BindException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -23,7 +24,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ConstraintViolationException.class)
     public Result<?> constraintViolationExceptionHandler(ConstraintViolationException ex) {
-        log.warn("constraintViolationException: {}", ex.getMessage());
+        log.error("constraintViolationException: {}", ex.getMessage(), ex);
         StringBuilder errorMsg = new StringBuilder();
         ex.getConstraintViolations().forEach(x -> errorMsg.append(x.getPropertyPath()).append(":").append(x.getMessage()).append(";"));
         return ResultUtils.error(CommonErrorEnum.REQUEST_PARAM_INVALID_ERROR, stripTrailingSeparator(errorMsg));
@@ -31,7 +32,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public Result<?> methodArgumentNotValidExceptionHandler(MethodArgumentNotValidException ex) {
-        log.warn("methodArgumentNotValidException: {}", ex.getMessage());
+        log.error("methodArgumentNotValidException: {}", ex.getMessage(), ex);
         StringBuilder errorMsg = new StringBuilder();
         ex.getBindingResult().getFieldErrors().forEach(x -> errorMsg.append(x.getField()).append(":").append(x.getDefaultMessage()).append(";"));
         return ResultUtils.error(CommonErrorEnum.REQUEST_PARAM_INVALID_ERROR, stripTrailingSeparator(errorMsg));
@@ -39,7 +40,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BindException.class)
     public Result<?> bindExceptionHandler(BindException ex) {
-        log.warn("bindException: {}", ex.getMessage());
+        log.error("bindException: {}", ex.getMessage(), ex);
         StringBuilder errorMsg = new StringBuilder();
         ex.getBindingResult().getFieldErrors().forEach(x -> errorMsg.append(x.getField()).append(":").append(x.getDefaultMessage()).append(";"));
         return ResultUtils.error(CommonErrorEnum.REQUEST_PARAM_INVALID_ERROR, stripTrailingSeparator(errorMsg));
@@ -53,13 +54,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DuplicateKeyException.class)
     public Result<?> duplicateKeyExceptionHandler(DuplicateKeyException ex) {
-        log.warn("duplicateKeyException: {}", ex.getMessage());
+        log.error("duplicateKeyException: {}", ex.getMessage(), ex);
         return ResultUtils.error(CommonErrorEnum.DUPLICATE_ERROR);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public Result<?> httpRequestMethodNotSupportedExceptionHandler(HttpRequestMethodNotSupportedException ex) {
+        log.error("httpRequestMethodNotSupportedException: {}", ex.getMessage(), ex);
+        return ResultUtils.error(CommonErrorEnum.SYSTEM_ERROR, ex.getMessage());
     }
 
     @ExceptionHandler(BusinessException.class)
     public Result<?> businessExceptionHandler(BusinessException ex) {
-        log.warn("businessException: {}", ex.getMessage());
+        log.error("businessException: {}", ex.getMessage(), ex);
         return ResultUtils.error(ex.getCode(), ex.getMessage());
     }
 
