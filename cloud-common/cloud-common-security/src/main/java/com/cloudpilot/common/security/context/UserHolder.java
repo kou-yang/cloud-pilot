@@ -1,11 +1,14 @@
 package com.cloudpilot.common.security.context;
 
+import com.cloudpilot.common.base.context.UserContext;
 import com.cloudpilot.common.security.model.LoginUser;
 
 /**
  * 当前登录用户上下文
  */
-public final class UserHolder {
+public final class UserHolder implements UserContext {
+
+    public static final UserHolder INSTANCE = new UserHolder();
 
     private static final ThreadLocal<LoginUser> THREAD_LOCAL = new ThreadLocal<>();
 
@@ -24,12 +27,14 @@ public final class UserHolder {
         THREAD_LOCAL.remove();
     }
 
-    public static String getUserId() {
+    @Override
+    public String getUserId() {
         LoginUser user = get();
         return user == null ? null : user.getUserId();
     }
 
-    public static String getUserName() {
+    @Override
+    public String getUserName() {
         LoginUser user = get();
         return user == null ? null : user.getUserName();
     }

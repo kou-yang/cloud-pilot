@@ -1,7 +1,6 @@
 package com.cloudpilot.common.security.interceptor;
 
 import com.cloudpilot.common.base.constant.HeaderConstants;
-import com.cloudpilot.common.base.constant.RequestAttributeConstants;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
 import com.cloudpilot.common.security.context.UserHolder;
@@ -29,7 +28,6 @@ public class AuthInterceptor implements HandlerInterceptor {
         String token = resolveToken(request);
         LoginUser loginUser = tokenService.verifyAccessToken(token);
         UserHolder.set(loginUser);
-        request.setAttribute(RequestAttributeConstants.USER_ID, loginUser.getUserId());
         return true;
     }
 

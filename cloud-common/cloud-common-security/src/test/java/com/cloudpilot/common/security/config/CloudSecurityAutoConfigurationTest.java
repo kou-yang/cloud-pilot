@@ -1,6 +1,7 @@
 package com.cloudpilot.common.security.config;
 
 import com.cloudpilot.common.base.config.CloudBaseAutoConfiguration;
+import com.cloudpilot.common.base.context.UserContext;
 import com.cloudpilot.common.base.jwt.JwtUtils;
 import com.cloudpilot.common.redis.service.RedisService;
 import com.cloudpilot.common.security.aspect.PreAuthAspect;
@@ -31,6 +32,7 @@ class CloudSecurityAutoConfigurationTest {
             assertThat(context).hasSingleBean(AuthInterceptor.class);
             assertThat(context).hasSingleBean(InternalAuthInterceptor.class);
             assertThat(context).hasSingleBean(BaseAuthFun.class);
+            assertThat(context).hasSingleBean(UserContext.class);
             assertThat(context).hasSingleBean(PreAuthAspect.class);
             assertThat(context).hasSingleBean(PasswordEncoder.class);
             assertThat(context).hasSingleBean(WebMvcConfigurer.class);

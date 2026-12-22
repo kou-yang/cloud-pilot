@@ -1,12 +1,14 @@
 package com.cloudpilot.common.security.config;
 
 import com.cloudpilot.common.base.config.InternalProperties;
+import com.cloudpilot.common.base.context.UserContext;
 import com.cloudpilot.common.base.jwt.JwtProperties;
 import com.cloudpilot.common.base.jwt.JwtUtils;
 import com.cloudpilot.common.redis.config.CloudRedisAutoConfiguration;
 import com.cloudpilot.common.redis.service.RedisService;
 import com.cloudpilot.common.security.aspect.PreAuthAspect;
 import com.cloudpilot.common.security.auth.BaseAuthFun;
+import com.cloudpilot.common.security.context.UserHolder;
 import com.cloudpilot.common.security.interceptor.AuthInterceptor;
 import com.cloudpilot.common.security.interceptor.InternalAuthInterceptor;
 import com.cloudpilot.common.security.service.TokenService;
@@ -85,6 +87,12 @@ public class CloudSecurityAutoConfiguration {
     @ConditionalOnMissingBean
     public BaseAuthFun baseAuthFun() {
         return new BaseAuthFun();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public UserContext userContext() {
+        return UserHolder.INSTANCE;
     }
 
     @Bean

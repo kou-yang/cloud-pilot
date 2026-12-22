@@ -1,6 +1,6 @@
 package com.cloudpilot.common.redis.aspect;
 
-import com.cloudpilot.common.base.constant.RequestAttributeConstants;
+import com.cloudpilot.common.base.context.UserContext;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
 import com.cloudpilot.common.redis.annotation.RateLimiter;
@@ -12,6 +12,7 @@ import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -42,6 +43,7 @@ public class RateLimiterAspect {
     }
 
     private final StringRedisTemplate stringRedisTemplate;
+    private final ObjectProvider<UserContext> userContextProvider;
 
     @Before("@annotation(rateLimiter)")
     public void before(JoinPoint joinPoint, RateLimiter rateLimiter) {
@@ -92,11 +94,8 @@ public class RateLimiterAspect {
     }
 
     private String resolveUserId() {
-        ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        if (attributes == null) {
-            return "anonymous";
-        }
-        Object userId = attributes.getRequest().getAttribute(RequestAttributeConstants.USER_ID);
-        return userId == null ? "anonymous" : String.valueOf(userId);
+        UserContext userContext = userContextProvider.getIfAvailable();
+        String userId = userContext == null ? null : userContext.getUserId();
+        return StringUtils.defaultIfBlank(userId, "anonymous");
     }
 }

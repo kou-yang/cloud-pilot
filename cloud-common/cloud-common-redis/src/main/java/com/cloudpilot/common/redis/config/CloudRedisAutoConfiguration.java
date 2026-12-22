@@ -1,5 +1,6 @@
 package com.cloudpilot.common.redis.config;
 
+import com.cloudpilot.common.base.context.UserContext;
 import com.cloudpilot.common.redis.aspect.IdempotentAspect;
 import com.cloudpilot.common.redis.aspect.RateLimiterAspect;
 import com.cloudpilot.common.redis.aspect.RedissonLockAspect;
@@ -63,8 +64,9 @@ public class CloudRedisAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public RateLimiterAspect rateLimiterAspect(StringRedisTemplate stringRedisTemplate) {
-        return new RateLimiterAspect(stringRedisTemplate);
+    public RateLimiterAspect rateLimiterAspect(StringRedisTemplate stringRedisTemplate,
+                                               ObjectProvider<UserContext> userContextProvider) {
+        return new RateLimiterAspect(stringRedisTemplate, userContextProvider);
     }
 
     @Bean
