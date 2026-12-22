@@ -138,4 +138,4 @@ docker compose up -d --build
 
 - 在需要数据权限控制的方法上添加 `@DataScope(tableName = "xxx", departField = "depart_id", userField = "create_by")`，切面会把注解写入线程上下文，MyBatis-Plus 数据权限拦截器按当前用户的 `dataScope` 权限自动追加 SQL 条件（`all` / `depart_children` / `depart` / `self` / 自定义），无权限时追加 `1 = 0`。
 - 业务服务实现 `DataScopeProvider` 提供权限范围、部门等数据，`cloud-system` 已提供 `CustomDataScopeProvider` 实现（从当前用户的 `dataScope` 类型权限解析）。
-- 公共工具类位于 `cloud-common-base` 的 `util` 包：`TreeUtils`、`CollStreamUtils`、`CRUDUtil`、`SpElUtils`、`EncodeUtils`、`MaskUtils`、`LocalDateUtils`、`UUIDUtils`、`AESUtils`、`@Dict` 字典转换、`@Sensitive` 字段脱敏。
+- 公共工具类位于 `cloud-common-base` 的 `util` 包：`TreeUtils`、`CollStreamUtils`、`SpElUtils`、`EncodeUtils`、`MaskUtils`、`LocalDateUtils`、`UUIDUtils`、`AESUtils`、`@Dict` 字典转换、`@Sensitive` 字段脱敏。

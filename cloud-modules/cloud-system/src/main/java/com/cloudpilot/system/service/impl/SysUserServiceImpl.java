@@ -6,7 +6,6 @@ import com.cloudpilot.api.system.dto.UserAuthDTO;
 import com.cloudpilot.api.system.enums.UserType;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
-import com.cloudpilot.common.base.util.CRUDUtil;
 import com.cloudpilot.common.base.util.CollStreamUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
 import com.cloudpilot.common.security.context.UserHolder;
@@ -54,14 +53,18 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         entity.setPassword(passwordEncoder.encode(dto.getPassword()));
         entity.setType(UserType.ADMIN.getCode());
         entity.setStatus(true);
-        CRUDUtil.validateSaveSuccess(this.save(entity));
+        if (!this.save(entity)) {
+            throw new BusinessException(CommonErrorEnum.SAVE_ERROR);
+        }
         return entity;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void remove(String id) {
-        CRUDUtil.validateDeleteSuccess(this.removeById(id));
+        if (!this.removeById(id)) {
+            throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
+        }
         userRoleService.removeBy(SysUserRole::getUserId, id);
         sessionService.refreshByUserIds(List.of(id));
     }
@@ -74,7 +77,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         }
         SysUser entity = new SysUser();
         BeanUtils.copyProperties(dto, entity);
-        CRUDUtil.validateUpdateSuccess(this.updateById(entity));
+        if (!this.updateById(entity)) {
+            throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        }
         sessionService.refreshByUserIds(List.of(dto.getId()));
         return entity;
     }
@@ -119,14 +124,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
         }
         UserInfoVO vo = new UserInfoVO();
+        BeanUtils.copyProperties(loginUser, vo);
         vo.setId(loginUser.getUserId());
-        vo.setAccount(loginUser.getAccount());
-        vo.setUserName(loginUser.getUserName());
-        vo.setPhone(loginUser.getPhone());
-        vo.setGender(loginUser.getGender());
-        vo.setAvatar(loginUser.getAvatar());
-        vo.setType(loginUser.getType());
-        vo.setStatus(loginUser.getStatus());
         vo.setRoles(loginUser.getRoles() == null ? Set.of() : loginUser.getRoles());
         vo.setPermissions(loginUser.getPermissions() == null ? Set.of() : loginUser.getPermissions());
         return vo;
@@ -149,7 +148,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         SysUser update = new SysUser();
         update.setId(user.getId());
         update.setPassword(passwordEncoder.encode(dto.getNewPassword()));
-        CRUDUtil.validateUpdateSuccess(this.updateById(update));
+        if (!this.updateById(update)) {
+            throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        }
     }
 
     @Override
@@ -161,6 +162,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         SysUser update = new SysUser();
         update.setId(user.getId());
         update.setPassword(passwordEncoder.encode(dto.getNewPassword()));
-        CRUDUtil.validateUpdateSuccess(this.updateById(update));
+        if (!this.updateById(update)) {
+            throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        }
     }
 }

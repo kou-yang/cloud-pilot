@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
-import com.cloudpilot.common.base.util.CRUDUtil;
 import com.cloudpilot.common.base.util.CollStreamUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
 import com.cloudpilot.system.entity.SysPermission;
@@ -50,7 +49,9 @@ public class SysPermissionServiceImpl extends ServiceImpl<SysPermissionMapper, S
         if (entity.getStatus() == null) {
             entity.setStatus(true);
         }
-        CRUDUtil.validateSaveSuccess(this.save(entity));
+        if (!this.save(entity)) {
+            throw new BusinessException(CommonErrorEnum.SAVE_ERROR);
+        }
         return entity;
     }
 
@@ -60,7 +61,9 @@ public class SysPermissionServiceImpl extends ServiceImpl<SysPermissionMapper, S
         List<String> roleIds = CollStreamUtils.toList(
                 rolePermissionService.listBy(SysRolePermission::getPermissionId, id),
                 SysRolePermission::getRoleId);
-        CRUDUtil.validateDeleteSuccess(this.removeById(id));
+        if (!this.removeById(id)) {
+            throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
+        }
         rolePermissionService.removeBy(SysRolePermission::getPermissionId, id);
         sessionService.refreshByRoleIds(roleIds);
     }
@@ -73,7 +76,9 @@ public class SysPermissionServiceImpl extends ServiceImpl<SysPermissionMapper, S
         }
         SysPermission entity = new SysPermission();
         BeanUtils.copyProperties(dto, entity);
-        CRUDUtil.validateUpdateSuccess(this.updateById(entity));
+        if (!this.updateById(entity)) {
+            throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        }
         boolean changed = (StringUtils.isNotBlank(dto.getCode()) && !dto.getCode().equals(old.getCode()))
                 || (dto.getStatus() != null && !Objects.equals(dto.getStatus(), old.getStatus()));
         if (changed) {

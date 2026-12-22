@@ -4,7 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.cloudpilot.common.base.util.CRUDUtil;
+import com.cloudpilot.common.base.exception.BusinessException;
+import com.cloudpilot.common.base.exception.CommonErrorEnum;
 import com.cloudpilot.common.base.util.CollStreamUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
 import com.cloudpilot.system.entity.SysLog;
@@ -58,12 +59,16 @@ public class SysLogServiceImpl extends ServiceImpl<SysLogMapper, SysLog> impleme
 
     @Override
     public void remove(String id) {
-        CRUDUtil.validateDeleteSuccess(this.removeById(id));
+        if (!this.removeById(id)) {
+            throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
+        }
     }
 
     @Override
     public void removeBatch(List<String> ids) {
-        CRUDUtil.validateDeleteSuccess(this.removeByIds(ids));
+        if (!this.removeByIds(ids)) {
+            throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
+        }
     }
 
     private LambdaQueryWrapper<SysLog> buildQuery(String traceId, String level, String content,

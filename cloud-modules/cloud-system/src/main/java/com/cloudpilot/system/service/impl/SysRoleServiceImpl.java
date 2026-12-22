@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
-import com.cloudpilot.common.base.util.CRUDUtil;
 import com.cloudpilot.common.base.util.CollStreamUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
 import com.cloudpilot.system.entity.SysRole;
@@ -46,7 +45,9 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
         }
         SysRole entity = new SysRole();
         BeanUtils.copyProperties(dto, entity);
-        CRUDUtil.validateSaveSuccess(this.save(entity));
+        if (!this.save(entity)) {
+            throw new BusinessException(CommonErrorEnum.SAVE_ERROR);
+        }
         return entity;
     }
 
@@ -55,7 +56,9 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     public void remove(String id) {
         List<String> userIds = CollStreamUtils.toList(
                 userRoleService.listBy(SysUserRole::getRoleId, id), SysUserRole::getUserId);
-        CRUDUtil.validateDeleteSuccess(this.removeById(id));
+        if (!this.removeById(id)) {
+            throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
+        }
         rolePermissionService.removeBy(SysRolePermission::getRoleId, id);
         userRoleService.removeBy(SysUserRole::getRoleId, id);
         sessionService.refreshByUserIds(userIds);
@@ -73,7 +76,9 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
         }
         SysRole entity = new SysRole();
         BeanUtils.copyProperties(dto, entity);
-        CRUDUtil.validateUpdateSuccess(this.updateById(entity));
+        if (!this.updateById(entity)) {
+            throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        }
         if (codeChanged) {
             sessionService.refreshByRoleIds(List.of(dto.getId()));
         }
