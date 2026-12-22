@@ -131,6 +131,15 @@ class TokenServiceTest {
     }
 
     @Test
+    void shouldLoadLoginUserBySessionKeys() {
+        LoginUser sessionUser = LoginUser.builder().userId("1").deviceFingerprint("device-1").build();
+        when(redisService.get("cloudpilot:auth:login:1:device-1", LoginUser.class)).thenReturn(sessionUser);
+
+        assertThat(tokenService.loadLoginUser("1", "device-1")).isEqualTo(sessionUser);
+        assertThat(tokenService.loadLoginUser("1", " ")).isNull();
+    }
+
+    @Test
     void shouldRejectBlankAccessToken() {
         BusinessException ex = catchThrowableOfType(
                 () -> tokenService.verifyAccessToken(" "), BusinessException.class);

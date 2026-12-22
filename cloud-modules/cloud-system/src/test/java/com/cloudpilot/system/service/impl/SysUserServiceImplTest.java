@@ -1,11 +1,7 @@
 package com.cloudpilot.system.service.impl;
 
 import com.cloudpilot.api.system.dto.UserAuthDTO;
-import com.cloudpilot.system.entity.SysPermission;
-import com.cloudpilot.system.entity.SysRole;
-import com.cloudpilot.system.entity.SysRolePermission;
-import com.cloudpilot.system.entity.SysUser;
-import com.cloudpilot.system.entity.SysUserRole;
+import com.cloudpilot.system.entity.*;
 import com.cloudpilot.system.mapper.SysUserMapper;
 import com.cloudpilot.system.service.SysPermissionService;
 import com.cloudpilot.system.service.SysRolePermissionService;
@@ -62,5 +58,31 @@ class SysUserServiceImplTest {
         assertThat(result.getPassword()).isEqualTo("encoded-password");
         assertThat(result.getRoles()).containsExactly("admin");
         assertThat(result.getPermissions()).containsExactly("user:save");
+    }
+
+    @Test
+    void shouldListUserPermissionsFilteredByTypeAndStatus() {
+        SysUserRoleService userRoleService = mock(SysUserRoleService.class);
+        when(userRoleService.listBy(any(), any()))
+                .thenReturn(List.of(SysUserRole.builder().userId("1").roleId("r1").build()));
+        SysRolePermissionService rolePermissionService = mock(SysRolePermissionService.class);
+        when(rolePermissionService.listIn(any(), any())).thenReturn(List.of(
+                SysRolePermission.builder().roleId("r1").type("dataScope").permissionId("p1").build(),
+                SysRolePermission.builder().roleId("r1").type("api").permissionId("p2").build()
+        ));
+        SysPermissionService permissionService = mock(SysPermissionService.class);
+        when(permissionService.listIn(any(), any())).thenReturn(List.of(
+                SysPermission.builder().id("p1").code("depart").type("dataScope").status(true).sort(2).build(),
+                SysPermission.builder().id("p2").code("user:save").type("api").status(true).sort(1).build(),
+                SysPermission.builder().id("p3").code("disabled").type("dataScope").status(false).sort(0).build()
+        ));
+
+        SysUserServiceImpl service = new SysUserServiceImpl(
+                userRoleService, mock(SysRoleService.class), rolePermissionService, permissionService,
+                mock(PasswordEncoder.class));
+
+        List<SysPermission> permissions = service.listUserPermissions("1", "dataScope");
+
+        assertThat(permissions).extracting(SysPermission::getCode).containsExactly("depart");
     }
 }

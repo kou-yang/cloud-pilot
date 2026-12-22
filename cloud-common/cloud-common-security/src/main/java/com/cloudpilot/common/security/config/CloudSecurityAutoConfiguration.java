@@ -49,8 +49,8 @@ public class CloudSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public AuthInterceptor authInterceptor(TokenService tokenService) {
-        return new AuthInterceptor(tokenService);
+    public AuthInterceptor authInterceptor(TokenService tokenService, InternalProperties internalProperties) {
+        return new AuthInterceptor(tokenService, internalProperties);
     }
 
     @Bean

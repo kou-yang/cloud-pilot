@@ -1,5 +1,7 @@
 package com.cloudpilot.gateway.filter;
 
+import com.cloudpilot.common.base.config.InternalProperties;
+import com.cloudpilot.common.base.constant.AuthRedisKeys;
 import com.cloudpilot.common.base.constant.HeaderConstants;
 import com.cloudpilot.common.base.jwt.JwtProperties;
 import com.cloudpilot.common.base.jwt.JwtUtils;
@@ -8,16 +10,21 @@ import com.cloudpilot.gateway.config.GatewayAuthProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.data.redis.core.ReactiveValueOperations;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 class JwtAuthGlobalFilterTest {
@@ -25,9 +32,12 @@ class JwtAuthGlobalFilterTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private JwtUtils jwtUtils;
     private GatewayFilterChain chain;
+    private ReactiveValueOperations<String, String> valueOperations;
+    private InternalProperties internalProperties;
     private JwtAuthGlobalFilter filter;
 
     @BeforeEach
+    @SuppressWarnings("unchecked")
     void setUp() {
         JwtProperties properties = new JwtProperties();
         properties.setSecret("unit-test-jwt-secret-key-at-least-32-characters");
@@ -36,7 +46,13 @@ class JwtAuthGlobalFilterTest {
         jwtUtils = new JwtUtils(properties);
         chain = mock(GatewayFilterChain.class);
         when(chain.filter(any())).thenReturn(Mono.empty());
-        filter = new JwtAuthGlobalFilter(jwtUtils, new GatewayAuthProperties(), objectMapper);
+        ReactiveStringRedisTemplate redisTemplate = mock(ReactiveStringRedisTemplate.class);
+        valueOperations = mock(ReactiveValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(anyString())).thenReturn(Mono.empty());
+        internalProperties = new InternalProperties();
+        filter = new JwtAuthGlobalFilter(jwtUtils, new GatewayAuthProperties(), objectMapper,
+                redisTemplate, internalProperties);
     }
 
     @Test
@@ -74,14 +90,36 @@ class JwtAuthGlobalFilterTest {
     }
 
     @Test
-    void shouldPassWithValidToken() {
+    void shouldReturn401WhenSessionRevoked() throws Exception {
         String token = jwtUtils.createAccessToken("1", "device-1");
+        when(valueOperations.get(AuthRedisKeys.accessToken("1", "device-1"))).thenReturn(Mono.just("another-token"));
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/user/page")
                 .header(HeaderConstants.AUTHORIZATION, "Bearer " + token).build());
 
         filter.filter(exchange, chain).block();
 
-        verify(chain).filter(exchange);
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        Result<?> result = objectMapper.readValue(exchange.getResponse().getBodyAsString().block(), Result.class);
+        assertThat(result.getCode()).isEqualTo(40009);
+        verify(chain, never()).filter(any());
+    }
+
+    @Test
+    void shouldPassWithValidTokenAndInjectUserHeaders() {
+        String token = jwtUtils.createAccessToken("1", "device-1");
+        when(valueOperations.get(AuthRedisKeys.accessToken("1", "device-1"))).thenReturn(Mono.just(token));
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/user/page")
+                .header(HeaderConstants.AUTHORIZATION, "Bearer " + token).build());
+
+        filter.filter(exchange, chain).block();
+
+        ArgumentCaptor<ServerWebExchange> captor = ArgumentCaptor.forClass(ServerWebExchange.class);
+        verify(chain).filter(captor.capture());
+        ServerWebExchange mutated = captor.getValue();
+        assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.USER_ID)).isEqualTo("1");
+        assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.DEVICE_FINGERPRINT)).isEqualTo("device-1");
+        assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.INTERNAL_TOKEN))
+                .isEqualTo(internalProperties.getSecret());
     }
 
     @Test

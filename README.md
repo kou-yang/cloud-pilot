@@ -1,1 +1,140 @@
 # cloud-pilot
+
+基于 Spring Boot 3 + Spring Cloud Alibaba 的微服务脚手架，提供 RBAC 基础能力（用户、角色、权限、日志）、JWT 双令牌认证、网关统一入口与接口文档聚合。
+
+## 技术栈
+
+| 依赖 | 版本 |
+| --- | --- |
+| JDK | 17 |
+| Spring Boot | 3.5.16 |
+| Spring Cloud | 2025.0.3 |
+| Spring Cloud Alibaba | 2025.0.0.0（Nacos Client 3.0.3） |
+| MyBatis-Plus | 3.5.12 |
+| Druid | 1.2.27 |
+| Redisson | 3.50.0 |
+| Knife4j / springdoc | 5.0.0 / 2.10.2 |
+| java-jwt | 4.4.0 |
+| Hutool | 5.8.39 |
+
+## 模块说明
+
+```text
+cloud-pilot
+├── cloud-dependencies        -- 全局依赖版本管理与 Maven profile（dev/prod）
+├── cloud-common              -- 公共模块（自动装配）
+│   ├── cloud-common-base     -- 统一返回、异常、JWT、通用工具类（树/集合/日期/脱敏/字典等）、用户上下文接口
+│   ├── cloud-common-web      -- 全局异常、统一响应、请求日志、traceId、OpenAPI、IP 工具
+│   ├── cloud-common-data     -- MyBatis-Plus、Druid、分页模型、基础 Service、数据权限（@DataScope）
+│   ├── cloud-common-redis    -- Redis 封装、Redisson 锁、限流、幂等
+│   ├── cloud-common-security -- 登录校验拦截器、@PreAuth 权限校验、TokenService
+│   └── cloud-common-feign    -- Feign 自动配置，透传 Authorization/traceId/内部凭证
+├── cloud-api
+│   └── cloud-system-api      -- 系统服务对外 DTO 与 Feign 接口
+├── cloud-gateway             -- 网关服务 [9999]：路由、JWT 验签与会话校验、限流、CORS、traceId、Knife4j 聚合
+├── cloud-auth                -- 认证服务 [8100]：登录、刷新令牌、登出、当前用户信息
+├── cloud-modules
+│   └── cloud-system          -- 系统服务 [8200]：用户、角色、权限、日志管理
+└── sql/init.sql              -- 数据库初始化脚本（库名 cloud_pilot）
+```
+
+## 环境要求
+
+- JDK 17+
+- Maven 3.8+
+- Docker 与 Docker Compose（启动 MySQL、Redis、Nacos 或整套服务）
+
+## 快速开始
+
+### 方式一：本地开发（基础设施用 Docker）
+
+1. 启动 MySQL、Redis、Nacos：
+
+```bash
+docker compose up -d mysql redis nacos
+```
+
+2. 初始化数据库：首次启动 MySQL 容器会自动执行 `sql/init.sql`；如使用已有 MySQL，请手动执行该脚本。
+
+3. 启动三个服务（IDE 直接运行或命令行）：
+
+```bash
+mvn clean package -DskipTests
+java -jar cloud-modules/cloud-system/target/cloud-system-1.0.0.jar
+java -jar cloud-auth/target/cloud-auth-1.0.0.jar
+java -jar cloud-gateway/target/cloud-gateway-1.0.0.jar
+```
+
+4. 验证登录（默认管理员 `admin` / `1`，首次登录后请修改密码）：
+
+```bash
+curl -X POST http://localhost:9999/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"account":"admin","password":"1"}'
+```
+
+接口文档：<http://localhost:9999/doc.html>（dev 环境开放，prod 环境关闭）
+
+### 方式二：Docker Compose 一键启动
+
+```bash
+mvn clean package -DskipTests
+docker compose up -d --build
+```
+
+启动后通过网关 `http://localhost:9999` 访问后端接口，Nacos 控制台为 `http://localhost:8080`（Nacos 3 默认控制台端口）。
+
+> 容器内通过环境变量覆盖连接地址（`NACOS_ADDR=nacos:8848`、`MYSQL_HOST=mysql`、`REDIS_HOST=redis`），本地 `application-{profile}.yml` 中均以环境变量占位并提供 localhost 默认值。若 Nacos 中已维护配置，请保持配置项同样使用占位符写法，否则会覆盖本地配置导致容器内连接失败。
+
+## 服务与路由
+
+| 服务 | 端口 | 网关路径 | 说明 |
+| --- | --- | --- | --- |
+| cloud-gateway | 9999 | — | 统一入口、鉴权前置、跨域、文档聚合 |
+| cloud-auth | 8100 | `/api/auth/**` | 认证：`/auth/login`、`/auth/refresh`、`/auth/logout`、`/auth/info` |
+| cloud-system | 8200 | `/api/admin/**` | 系统管理：`/admin/user/**`、`/admin/role/**`、`/admin/permission/**` 等 |
+
+网关会把 `/api/auth/**` 重写为 `/auth/**`、`/api/admin/**` 重写为 `/admin/**` 后转发到对应服务。
+
+## 配置说明
+
+- 本地 `application.yml` 仅保留 Nacos 引导配置（`spring.application.name`、`spring.profiles.active`、`spring.cloud.nacos.*`、`spring.config.import`）。
+- 业务配置位于各服务的 `application-{dev,prod}.yml`，默认地址为 localhost，可通过环境变量覆盖。
+- 配置优先级：本地 `application.yml` < Nacos `application-{profile}.yml` < Nacos `{服务名}-{profile}.yml`；Nacos 中不存在的配置项回退到本地。
+- 环境通过 Maven profile 控制：默认 `dev`，生产打包使用 `mvn clean package -Pprod`；启动时可用 `--spring.profiles.active=prod` 临时覆盖。
+- `dev` 环境开放接口文档，`prod` 环境关闭接口文档与 Knife4j。
+
+### 环境变量
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `NACOS_ADDR` | `localhost:8848` | Nacos 地址 |
+| `NACOS_USERNAME` / `NACOS_PASSWORD` | `nacos` / `nacos` | Nacos 账号 |
+| `MYSQL_HOST` / `MYSQL_PORT` | `localhost` / `3306` | MySQL 地址 |
+| `MYSQL_DATABASE` | `cloud_pilot` | 数据库名 |
+| `MYSQL_USERNAME` / `MYSQL_PASSWORD` | `root` / `root` | MySQL 账号 |
+| `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` | Redis 地址 |
+| `REDIS_PASSWORD` / `REDIS_DATABASE` | 空 / `0` | Redis 密码与库 |
+
+## 日志
+
+- 控制台输出与按天滚动的文件日志 `logs/cloud-system.log`（保留 180 天）。
+- `cloud-system` 中 `com.cloudpilot` 包的 INFO 及以上日志会异步写入 `sys_log` 表，附带 `traceId` 与操作用户 `userId`；每天 01:00 定时清理 7 天前的日志。
+
+## 认证与鉴权
+
+- 登录签发 accessToken / refreshToken（JWT + Redis 会话），支持多设备会话与刷新轮换。
+- 网关统一完成 JWT 验签与 Redis 会话校验（已注销/被顶掉的 token 在网关直接返回 401），通过后注入 `X-User-Id`、`X-Device-Fingerprint`、`X-Internal-Token` 与 `X-Trace-Id`，并清理外部传入的同名请求头。
+- 下游服务拦截器识别可信网关请求头后直接按用户标识从 Redis 加载登录信息，不再重复验签与校验会话；直连服务（无网关请求头）时回退为校验 `Authorization` 令牌。接口使用 `@PreAuth("hasPermission('user:save')")` 校验权限码。
+- 网关路由通过 `RequestRateLimiter` + Redis 令牌桶按客户端 IP 限流（默认 10 次/秒、突发 20）；登录接口另有 `@RateLimiter` 按 IP 限流（60 秒 10 次）。
+
+## 全局 Jackson 配置
+
+- 日期格式统一为 `yyyy-MM-dd HH:mm:ss`（`LocalDate` 为 `yyyy-MM-dd`，`LocalTime` 为 `HH:mm:ss`），时区 `Asia/Shanghai`。
+- 反序列化忽略未知字段，序列化跳过 `null` 字段，日期按字符串而非时间戳输出。
+
+## 数据权限
+
+- 在需要数据权限控制的方法上添加 `@DataScope(tableName = "xxx", departField = "depart_id", userField = "create_by")`，切面会把注解写入线程上下文，MyBatis-Plus 数据权限拦截器按当前用户的 `dataScope` 权限自动追加 SQL 条件（`all` / `depart_children` / `depart` / `self` / 自定义），无权限时追加 `1 = 0`。
+- 业务服务实现 `DataScopeProvider` 提供权限范围、部门等数据，`cloud-system` 已提供 `CustomDataScopeProvider` 实现（从当前用户的 `dataScope` 类型权限解析）。
+- 公共工具类位于 `cloud-common-base` 的 `util` 包：`TreeUtils`、`CollStreamUtils`、`CRUDUtil`、`SpElUtils`、`EncodeUtils`、`MaskUtils`、`LocalDateUtils`、`UUIDUtils`、`AESUtils`、`@Dict` 字典转换、`@Sensitive` 字段脱敏。

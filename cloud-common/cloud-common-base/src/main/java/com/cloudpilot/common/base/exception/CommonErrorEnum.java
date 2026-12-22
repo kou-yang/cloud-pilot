@@ -1,8 +1,13 @@
 package com.cloudpilot.common.base.exception;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
 /**
  * 通用错误码
  */
+@Getter
+@AllArgsConstructor
 public enum CommonErrorEnum implements ErrorEnum {
 
     SUCCESS(200, "ok"),
@@ -29,19 +34,4 @@ public enum CommonErrorEnum implements ErrorEnum {
     private final int code;
 
     private final String message;
-
-    CommonErrorEnum(int code, String message) {
-        this.code = code;
-        this.message = message;
-    }
-
-    @Override
-    public int getCode() {
-        return code;
-    }
-
-    @Override
-    public String getMessage() {
-        return message;
-    }
 }

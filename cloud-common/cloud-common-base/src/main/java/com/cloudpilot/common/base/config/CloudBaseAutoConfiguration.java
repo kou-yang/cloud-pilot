@@ -1,5 +1,6 @@
 package com.cloudpilot.common.base.config;
 
+import com.cloudpilot.common.base.context.SpringContextHolder;
 import com.cloudpilot.common.base.jwt.JwtProperties;
 import com.cloudpilot.common.base.jwt.JwtUtils;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -13,6 +14,12 @@ import org.springframework.context.annotation.Bean;
 @AutoConfiguration
 @EnableConfigurationProperties({JwtProperties.class, InternalProperties.class})
 public class CloudBaseAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    public SpringContextHolder springContextHolder() {
+        return new SpringContextHolder();
+    }
 
     @Bean
     @ConditionalOnMissingBean

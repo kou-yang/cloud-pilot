@@ -30,7 +30,9 @@ class TraceIdGlobalFilterTest {
         });
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/test")
                 .header(HeaderConstants.INTERNAL_REQUEST, "true")
-                .header(HeaderConstants.INTERNAL_TOKEN, "fake-secret").build());
+                .header(HeaderConstants.INTERNAL_TOKEN, "fake-secret")
+                .header(HeaderConstants.USER_ID, "999")
+                .header(HeaderConstants.DEVICE_FINGERPRINT, "fake-device").build());
 
         filter.filter(exchange, chain).block();
 
@@ -39,6 +41,8 @@ class TraceIdGlobalFilterTest {
         assertThat(traceId).isNotBlank();
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.INTERNAL_REQUEST)).isNull();
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.INTERNAL_TOKEN)).isNull();
+        assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.USER_ID)).isNull();
+        assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.DEVICE_FINGERPRINT)).isNull();
         assertThat(exchange.getResponse().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER)).isEqualTo(traceId);
     }
 

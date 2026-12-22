@@ -24,6 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -142,6 +143,32 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
                 .roles(roleCodes)
                 .permissions(permissionCodes)
                 .build();
+    }
+
+    @Override
+    public List<SysPermission> listUserPermissions(String userId, String type) {
+        if (StringUtils.isBlank(userId)) {
+            return List.of();
+        }
+        List<SysUserRole> userRoles = userRoleService.listBy(SysUserRole::getUserId, userId);
+        if (userRoles.isEmpty()) {
+            return List.of();
+        }
+        List<String> roleIds = userRoles.stream().map(SysUserRole::getRoleId).distinct().toList();
+        List<SysRolePermission> rolePermissions = rolePermissionService.listIn(SysRolePermission::getRoleId, roleIds);
+        List<String> permissionIds = rolePermissions.stream()
+                .filter(rolePermission -> StringUtils.isBlank(type) || type.equals(rolePermission.getType()))
+                .map(SysRolePermission::getPermissionId)
+                .distinct()
+                .toList();
+        if (permissionIds.isEmpty()) {
+            return List.of();
+        }
+        return permissionService.listIn(SysPermission::getId, permissionIds).stream()
+                .filter(permission -> StringUtils.isBlank(type) || type.equals(permission.getType()))
+                .filter(permission -> Boolean.TRUE.equals(permission.getStatus()))
+                .sorted(Comparator.comparing(SysPermission::getSort, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
     }
 
     @Override

@@ -32,6 +32,9 @@ public class TraceIdGlobalFilter implements GlobalFilter, Ordered {
                 .headers(headers -> {
                     headers.remove(HeaderConstants.INTERNAL_REQUEST);
                     headers.remove(HeaderConstants.INTERNAL_TOKEN);
+                    // 清理外部传入的用户标识头，防止伪造身份
+                    headers.remove(HeaderConstants.USER_ID);
+                    headers.remove(HeaderConstants.DEVICE_FINGERPRINT);
                     headers.set(TraceConstants.TRACE_ID_HEADER, finalTraceId);
                 })
                 .build();

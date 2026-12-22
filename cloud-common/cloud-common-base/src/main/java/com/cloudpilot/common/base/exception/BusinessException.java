@@ -1,8 +1,11 @@
 package com.cloudpilot.common.base.exception;
 
+import lombok.Getter;
+
 /**
  * 业务异常
  */
+@Getter
 public class BusinessException extends RuntimeException {
 
     private final int code;
@@ -20,9 +23,5 @@ public class BusinessException extends RuntimeException {
     public BusinessException(CommonErrorEnum commonErrorEnum, String message) {
         super(message);
         this.code = commonErrorEnum.getCode();
-    }
-
-    public int getCode() {
-        return code;
     }
 }

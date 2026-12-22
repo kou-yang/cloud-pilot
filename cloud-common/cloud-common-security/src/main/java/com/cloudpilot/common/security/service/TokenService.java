@@ -2,6 +2,7 @@ package com.cloudpilot.common.security.service;
 
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.cloudpilot.common.base.constant.AuthRedisKeys;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
 import com.cloudpilot.common.base.jwt.JwtProperties;
@@ -23,22 +24,6 @@ import java.util.UUID;
  */
 @RequiredArgsConstructor
 public class TokenService {
-
-    private enum AuthRedisKey {
-        ACCESS_TOKEN("cloudpilot:auth:access:"),
-        REFRESH_TOKEN("cloudpilot:auth:refresh:"),
-        LOGIN_USER("cloudpilot:auth:login:");
-
-        private final String prefix;
-
-        AuthRedisKey(String prefix) {
-            this.prefix = prefix;
-        }
-
-        String key(String userId, String deviceFingerprint) {
-            return prefix + userId + ":" + deviceFingerprint;
-        }
-    }
 
     private final JwtUtils jwtUtils;
     private final JwtProperties jwtProperties;
@@ -69,16 +54,25 @@ public class TokenService {
             throw new BusinessException(CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
         }
         String storedAccessToken = redisService.get(
-                AuthRedisKey.ACCESS_TOKEN.key(userId, deviceFingerprint), String.class);
+                AuthRedisKeys.accessToken(userId, deviceFingerprint), String.class);
         if (!StringUtils.equals(accessToken, storedAccessToken)) {
             throw new BusinessException(CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
         }
-        LoginUser loginUser = redisService.get(
-                AuthRedisKey.LOGIN_USER.key(userId, deviceFingerprint), LoginUser.class);
+        LoginUser loginUser = loadLoginUser(userId, deviceFingerprint);
         if (loginUser == null) {
             throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
         }
         return loginUser;
+    }
+
+    /**
+     * 根据用户标识加载登录会话信息，不存在时返回 null
+     */
+    public LoginUser loadLoginUser(String userId, String deviceFingerprint) {
+        if (StringUtils.isAnyBlank(userId, deviceFingerprint)) {
+            return null;
+        }
+        return redisService.get(AuthRedisKeys.loginUser(userId, deviceFingerprint), LoginUser.class);
     }
 
     /**
@@ -95,15 +89,14 @@ public class TokenService {
             throw new BusinessException(CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
         }
         String storedRefreshToken = redisService.get(
-                AuthRedisKey.REFRESH_TOKEN.key(userId, deviceFingerprint), String.class);
+                AuthRedisKeys.refreshToken(userId, deviceFingerprint), String.class);
         if (StringUtils.isBlank(storedRefreshToken)) {
             throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
         }
         if (!StringUtils.equals(refreshToken, storedRefreshToken)) {
             throw new BusinessException(CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
         }
-        LoginUser loginUser = redisService.get(
-                AuthRedisKey.LOGIN_USER.key(userId, deviceFingerprint), LoginUser.class);
+        LoginUser loginUser = loadLoginUser(userId, deviceFingerprint);
         if (loginUser == null) {
             throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
         }
@@ -118,9 +111,9 @@ public class TokenService {
         if (StringUtils.isAnyBlank(userId, deviceFingerprint)) {
             return;
         }
-        redisService.delete(AuthRedisKey.ACCESS_TOKEN.key(userId, deviceFingerprint));
-        redisService.delete(AuthRedisKey.REFRESH_TOKEN.key(userId, deviceFingerprint));
-        redisService.delete(AuthRedisKey.LOGIN_USER.key(userId, deviceFingerprint));
+        redisService.delete(AuthRedisKeys.accessToken(userId, deviceFingerprint));
+        redisService.delete(AuthRedisKeys.refreshToken(userId, deviceFingerprint));
+        redisService.delete(AuthRedisKeys.loginUser(userId, deviceFingerprint));
     }
 
     private TokenPair createToken(LoginUser loginUser, String deviceFingerprint) {
@@ -128,11 +121,11 @@ public class TokenService {
         String accessToken = jwtUtils.createAccessToken(userId, deviceFingerprint);
         String refreshToken = jwtUtils.createRefreshToken(userId, deviceFingerprint);
         LoginUser sessionUser = withDeviceFingerprint(loginUser, deviceFingerprint);
-        redisService.set(AuthRedisKey.ACCESS_TOKEN.key(userId, deviceFingerprint), accessToken,
+        redisService.set(AuthRedisKeys.accessToken(userId, deviceFingerprint), accessToken,
                 jwtProperties.getAccessTokenTtl());
-        redisService.set(AuthRedisKey.REFRESH_TOKEN.key(userId, deviceFingerprint), refreshToken,
+        redisService.set(AuthRedisKeys.refreshToken(userId, deviceFingerprint), refreshToken,
                 jwtProperties.getRefreshTokenTtl());
-        redisService.set(AuthRedisKey.LOGIN_USER.key(userId, deviceFingerprint), sessionUser,
+        redisService.set(AuthRedisKeys.loginUser(userId, deviceFingerprint), sessionUser,
                 jwtProperties.getRefreshTokenTtl());
         return new TokenPair(accessToken, refreshToken, jwtProperties.getAccessTokenTtl().toSeconds());
     }

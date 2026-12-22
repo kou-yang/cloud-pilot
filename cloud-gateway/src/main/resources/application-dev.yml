@@ -7,6 +7,13 @@ spring:
     import:
       - optional:nacos:application-dev.yml
       - optional:nacos:${spring.application.name}-dev.yml
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: "${REDIS_PASSWORD:}"
+      database: ${REDIS_DATABASE:0}
+      timeout: 5s
   cloud:
     gateway:
       server:
@@ -33,6 +40,11 @@ spring:
               predicates:
                 - Path=/api/auth/**
               filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@remoteAddrKeyResolver}"
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 20
                 - RewritePath=/api/auth/v3/api-docs(?<rest>.*), /v3/api-docs$\{rest}
                 - RewritePath=/api/auth/(?<segment>.*), /auth/$\{segment}
             - id: cloud-system
@@ -40,6 +52,11 @@ spring:
               predicates:
                 - Path=/api/admin/**
               filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@remoteAddrKeyResolver}"
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 20
                 - RewritePath=/api/admin/v3/api-docs(?<rest>.*), /v3/api-docs$\{rest}
                 - RewritePath=/api/admin/(?<segment>.*), /admin/$\{segment}
 

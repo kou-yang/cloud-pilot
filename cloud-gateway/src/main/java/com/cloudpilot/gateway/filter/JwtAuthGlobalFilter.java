@@ -1,6 +1,9 @@
 package com.cloudpilot.gateway.filter;
 
 import com.auth0.jwt.exceptions.JWTVerificationException;
+import com.auth0.jwt.interfaces.DecodedJWT;
+import com.cloudpilot.common.base.config.InternalProperties;
+import com.cloudpilot.common.base.constant.AuthRedisKeys;
 import com.cloudpilot.common.base.constant.HeaderConstants;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
 import com.cloudpilot.common.base.jwt.JwtUtils;
@@ -14,6 +17,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,7 +29,10 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * 网关 JWT 验签过滤器
+ * 网关 JWT 验签与会话校验过滤器
+ *
+ * <p>验签通过后校验 Redis 中的访问令牌（是否注销/被顶掉），通过后把用户标识注入请求头，
+ * 下游服务直接信任网关请求头加载登录信息，避免重复验签与重复查会话。</p>
  */
 @Slf4j
 @Component
@@ -35,6 +42,8 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     private final JwtUtils jwtUtils;
     private final GatewayAuthProperties authProperties;
     private final ObjectMapper objectMapper;
+    private final ReactiveStringRedisTemplate redisTemplate;
+    private final InternalProperties internalProperties;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
     @Override
@@ -51,12 +60,35 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
         if (StringUtils.isBlank(token)) {
             return unauthorized(exchange, CommonErrorEnum.NOT_LOGIN_ERROR);
         }
+        DecodedJWT jwt;
         try {
-            jwtUtils.verifyAccessToken(token);
+            jwt = jwtUtils.verifyAccessToken(token);
         } catch (JWTVerificationException e) {
             return unauthorized(exchange, CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
         }
-        return chain.filter(exchange);
+        String userId = jwtUtils.getUserId(jwt);
+        String deviceFingerprint = jwtUtils.getDeviceFingerprint(jwt);
+        if (StringUtils.isAnyBlank(userId, deviceFingerprint)) {
+            return unauthorized(exchange, CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
+        }
+        return redisTemplate.opsForValue()
+                .get(AuthRedisKeys.accessToken(userId, deviceFingerprint))
+                .defaultIfEmpty("")
+                .flatMap(storedToken -> {
+                    if (!StringUtils.equals(token, storedToken)) {
+                        return unauthorized(exchange, CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
+                    }
+                    ServerHttpRequest mutatedRequest = request.mutate()
+                            .headers(headers -> {
+                                headers.set(HeaderConstants.USER_ID, userId);
+                                headers.set(HeaderConstants.DEVICE_FINGERPRINT, deviceFingerprint);
+                                if (StringUtils.isNotBlank(internalProperties.getSecret())) {
+                                    headers.set(HeaderConstants.INTERNAL_TOKEN, internalProperties.getSecret());
+                                }
+                            })
+                            .build();
+                    return chain.filter(exchange.mutate().request(mutatedRequest).build());
+                });
     }
 
     @Override
