@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
+import com.cloudpilot.common.base.util.CRUDUtil;
+import com.cloudpilot.common.base.util.CollStreamUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
 import com.cloudpilot.system.entity.SysPermission;
 import com.cloudpilot.system.entity.SysRolePermission;
@@ -15,6 +17,7 @@ import com.cloudpilot.system.model.vo.PermissionDetailVO;
 import com.cloudpilot.system.model.vo.PermissionPageVO;
 import com.cloudpilot.system.service.SysPermissionService;
 import com.cloudpilot.system.service.SysRolePermissionService;
+import com.cloudpilot.system.session.LoginUserSessionService;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
@@ -22,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 权限服务实现
@@ -31,14 +35,11 @@ import java.util.List;
 public class SysPermissionServiceImpl extends ServiceImpl<SysPermissionMapper, SysPermission> implements SysPermissionService {
 
     private final SysRolePermissionService rolePermissionService;
+    private final LoginUserSessionService sessionService;
 
     @Override
     public SysPermission save(PermissionSaveDTO dto) {
-        SysPermission exist = lambdaQuery()
-                .eq(SysPermission::getCode, dto.getCode())
-                .eq(SysPermission::getType, dto.getType())
-                .one();
-        if (exist != null) {
+        if (getBy(SysPermission::getCode, dto.getCode(), SysPermission::getType, dto.getType()) != null) {
             throw new BusinessException(CommonErrorEnum.PARAMS_ERROR, "权限标识已存在");
         }
         SysPermission entity = new SysPermission();
@@ -49,17 +50,19 @@ public class SysPermissionServiceImpl extends ServiceImpl<SysPermissionMapper, S
         if (entity.getStatus() == null) {
             entity.setStatus(true);
         }
-        this.save(entity);
+        CRUDUtil.validateSaveSuccess(this.save(entity));
         return entity;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void remove(String id) {
-        if (!this.removeById(id)) {
-            throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
-        }
+        List<String> roleIds = CollStreamUtils.toList(
+                rolePermissionService.listBy(SysRolePermission::getPermissionId, id),
+                SysRolePermission::getRoleId);
+        CRUDUtil.validateDeleteSuccess(this.removeById(id));
         rolePermissionService.removeBy(SysRolePermission::getPermissionId, id);
+        sessionService.refreshByRoleIds(roleIds);
     }
 
     @Override
@@ -70,8 +73,11 @@ public class SysPermissionServiceImpl extends ServiceImpl<SysPermissionMapper, S
         }
         SysPermission entity = new SysPermission();
         BeanUtils.copyProperties(dto, entity);
-        if (!this.updateById(entity)) {
-            throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        CRUDUtil.validateUpdateSuccess(this.updateById(entity));
+        boolean changed = (StringUtils.isNotBlank(dto.getCode()) && !dto.getCode().equals(old.getCode()))
+                || (dto.getStatus() != null && !Objects.equals(dto.getStatus(), old.getStatus()));
+        if (changed) {
+            sessionService.refreshByPermissionIds(List.of(dto.getId()));
         }
         return entity;
     }
@@ -86,11 +92,11 @@ public class SysPermissionServiceImpl extends ServiceImpl<SysPermissionMapper, S
                 .eq(dto.getStatus() != null, SysPermission::getStatus, dto.getStatus())
                 .orderByAsc(SysPermission::getSort)
                 .page(page);
-        List<PermissionPageVO> records = page.getRecords().stream().map(entity -> {
+        List<PermissionPageVO> records = CollStreamUtils.toList(page.getRecords(), entity -> {
             PermissionPageVO vo = new PermissionPageVO();
             BeanUtils.copyProperties(entity, vo);
             return vo;
-        }).toList();
+        });
         return CommonPage.restPage(records, page.getTotal());
     }
 

@@ -1,37 +1,38 @@
 package com.cloudpilot.system.datascope;
 
-import com.cloudpilot.system.entity.SysPermission;
-import com.cloudpilot.system.service.SysUserService;
+import com.cloudpilot.common.security.context.UserHolder;
+import com.cloudpilot.common.security.model.LoginUser;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class CustomDataScopeProviderTest {
 
-    private final SysUserService userService = mock(SysUserService.class);
-    private final CustomDataScopeProvider provider = new CustomDataScopeProvider(userService);
+    private final CustomDataScopeProvider provider = new CustomDataScopeProvider();
+
+    @AfterEach
+    void tearDown() {
+        UserHolder.remove();
+    }
 
     @Test
-    void shouldFallbackToSelfWhenNoDataScopePermission() {
-        when(userService.listUserPermissions(any(), eq("dataScope"))).thenReturn(List.of());
+    void shouldFallbackToSelfWhenNoLoginUserOrPermission() {
+        assertThat(provider.getPermissions()).containsExactly("self");
 
+        UserHolder.set(LoginUser.builder().userId("1").permissions(Set.of("user:save")).build());
         assertThat(provider.getPermissions()).containsExactly("self");
     }
 
     @Test
-    void shouldReturnDistinctPermissionCodes() {
-        when(userService.listUserPermissions(any(), eq("dataScope"))).thenReturn(List.of(
-                SysPermission.builder().id("1").code("all").type("dataScope").status(true).build(),
-                SysPermission.builder().id("2").code("all").type("dataScope").status(true).build(),
-                SysPermission.builder().id("3").code("self").type("dataScope").status(true).build()
-        ));
+    void shouldExtractDataScopePermissionsFromRedisSession() {
+        UserHolder.set(LoginUser.builder()
+                .userId("1")
+                .permissions(Set.of("user:save", "all", "depart"))
+                .build());
 
-        assertThat(provider.getPermissions()).containsExactlyInAnyOrder("all", "self");
+        assertThat(provider.getPermissions()).containsExactlyInAnyOrder("all", "depart");
     }
 }

@@ -15,9 +15,6 @@ public class UserUpdateDTO {
     @NotBlank(message = "主键id不能为空")
     private String id;
 
-    @Schema(description = "账号")
-    private String account;
-
     @Schema(description = "用户名")
     private String userName;
 

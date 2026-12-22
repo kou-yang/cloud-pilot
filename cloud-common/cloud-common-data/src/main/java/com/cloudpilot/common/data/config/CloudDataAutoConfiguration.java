@@ -24,8 +24,7 @@ public class CloudDataAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public CustomDataPermissionHandler customDataPermissionHandler(
-            ObjectProvider<DataScopeProvider> providerProvider) {
+    public CustomDataPermissionHandler customDataPermissionHandler(ObjectProvider<DataScopeProvider> providerProvider) {
         return new CustomDataPermissionHandler(providerProvider);
     }
 

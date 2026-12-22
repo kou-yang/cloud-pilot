@@ -35,6 +35,15 @@ public class UserAuthDTO implements Serializable {
     @Schema(description = "用户名")
     private String userName;
 
+    @Schema(description = "手机号")
+    private String phone;
+
+    @Schema(description = "性别")
+    private Boolean gender;
+
+    @Schema(description = "头像")
+    private String avatar;
+
     @Schema(description = "用户类型：0-后台，1-移动端")
     private Integer type;
 

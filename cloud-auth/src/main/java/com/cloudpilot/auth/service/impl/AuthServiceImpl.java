@@ -59,6 +59,11 @@ public class AuthServiceImpl implements AuthService {
                 .userId(user.getId())
                 .account(user.getAccount())
                 .userName(user.getUserName())
+                .phone(user.getPhone())
+                .gender(user.getGender())
+                .avatar(user.getAvatar())
+                .type(user.getType())
+                .status(user.getStatus())
                 .roles(user.getRoles() == null ? Set.of() : user.getRoles())
                 .permissions(user.getPermissions() == null ? Set.of() : user.getPermissions())
                 .build();

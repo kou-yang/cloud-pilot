@@ -15,13 +15,6 @@ import com.cloudpilot.system.model.vo.RolePageVO;
 public interface SysRoleService extends BaseService<SysRole> {
 
     /**
-     * 根据角色编码查询角色
-     */
-    default SysRole getByCode(String code) {
-        return lambdaQuery().eq(SysRole::getCode, code).one();
-    }
-
-    /**
      * 新增角色，校验角色编码唯一
      */
     SysRole save(RoleSaveDTO dto);

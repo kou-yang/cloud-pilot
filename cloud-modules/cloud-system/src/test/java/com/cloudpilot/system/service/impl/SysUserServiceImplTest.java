@@ -1,28 +1,35 @@
 package com.cloudpilot.system.service.impl;
 
 import com.cloudpilot.api.system.dto.UserAuthDTO;
-import com.cloudpilot.system.entity.*;
+import com.cloudpilot.common.security.context.UserHolder;
+import com.cloudpilot.common.security.model.LoginUser;
+import com.cloudpilot.system.entity.SysUser;
 import com.cloudpilot.system.mapper.SysUserMapper;
-import com.cloudpilot.system.service.SysPermissionService;
-import com.cloudpilot.system.service.SysRolePermissionService;
-import com.cloudpilot.system.service.SysRoleService;
+import com.cloudpilot.system.model.vo.UserInfoVO;
 import com.cloudpilot.system.service.SysUserRoleService;
+import com.cloudpilot.system.session.LoginUserSessionService;
+import com.cloudpilot.system.support.UserAuthAssembler;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
 class SysUserServiceImplTest {
 
+    @AfterEach
+    void tearDown() {
+        UserHolder.remove();
+    }
+
     @Test
-    void shouldAssembleAuthUserWithRolesAndPermissions() {
-        SysUserMapper userMapper = mock(SysUserMapper.class);
+    void shouldAssembleAuthUserByAccount() {
         SysUser user = SysUser.builder()
                 .id("1")
                 .account("admin")
@@ -31,58 +38,54 @@ class SysUserServiceImplTest {
                 .type(0)
                 .status(true)
                 .build();
-        when(userMapper.selectOne(any())).thenReturn(user);
+        UserAuthAssembler assembler = mock(UserAuthAssembler.class);
+        UserAuthDTO authUser = UserAuthDTO.builder()
+                .id("1")
+                .account("admin")
+                .password("encoded-password")
+                .userName("管理员")
+                .roles(Set.of("admin"))
+                .permissions(Set.of("user:save"))
+                .build();
+        when(assembler.assemble(user)).thenReturn(authUser);
 
-        SysUserRoleService userRoleService = mock(SysUserRoleService.class);
-        when(userRoleService.listBy(any(), any()))
-                .thenReturn(List.of(SysUserRole.builder().userId("1").roleId("r1").build()));
-        SysRoleService roleService = mock(SysRoleService.class);
-        when(roleService.listByIds(any()))
-                .thenReturn(List.of(SysRole.builder().id("r1").code("admin").build()));
-        SysRolePermissionService rolePermissionService = mock(SysRolePermissionService.class);
-        when(rolePermissionService.listIn(any(), any()))
-                .thenReturn(List.of(SysRolePermission.builder().roleId("r1").permissionId("p1").build()));
-        SysPermissionService permissionService = mock(SysPermissionService.class);
-        when(permissionService.listIn(any(), any()))
-                .thenReturn(List.of(SysPermission.builder().id("p1").code("user:save").status(true).build()));
-
-        SysUserServiceImpl service = new SysUserServiceImpl(
-                userRoleService, roleService, rolePermissionService, permissionService, mock(PasswordEncoder.class));
-        ReflectionTestUtils.setField(service, "baseMapper", userMapper);
+        SysUserServiceImpl service = spy(new SysUserServiceImpl(
+                mock(SysUserRoleService.class), mock(PasswordEncoder.class), assembler,
+                mock(LoginUserSessionService.class)));
+        doReturn(user).when(service).getBy(any(), eq("admin"));
 
         UserAuthDTO result = service.getAuthUserByAccount("admin");
 
-        assertThat(result).isNotNull();
-        assertThat(result.getId()).isEqualTo("1");
-        assertThat(result.getAccount()).isEqualTo("admin");
-        assertThat(result.getPassword()).isEqualTo("encoded-password");
-        assertThat(result.getRoles()).containsExactly("admin");
-        assertThat(result.getPermissions()).containsExactly("user:save");
+        assertThat(result).isSameAs(authUser);
     }
 
     @Test
-    void shouldListUserPermissionsFilteredByTypeAndStatus() {
-        SysUserRoleService userRoleService = mock(SysUserRoleService.class);
-        when(userRoleService.listBy(any(), any()))
-                .thenReturn(List.of(SysUserRole.builder().userId("1").roleId("r1").build()));
-        SysRolePermissionService rolePermissionService = mock(SysRolePermissionService.class);
-        when(rolePermissionService.listIn(any(), any())).thenReturn(List.of(
-                SysRolePermission.builder().roleId("r1").type("dataScope").permissionId("p1").build(),
-                SysRolePermission.builder().roleId("r1").type("api").permissionId("p2").build()
-        ));
-        SysPermissionService permissionService = mock(SysPermissionService.class);
-        when(permissionService.listIn(any(), any())).thenReturn(List.of(
-                SysPermission.builder().id("p1").code("depart").type("dataScope").status(true).sort(2).build(),
-                SysPermission.builder().id("p2").code("user:save").type("api").status(true).sort(1).build(),
-                SysPermission.builder().id("p3").code("disabled").type("dataScope").status(false).sort(0).build()
-        ));
-
+    void shouldReadCurrentUserInfoFromRedisSession() {
+        SysUserMapper userMapper = mock(SysUserMapper.class);
         SysUserServiceImpl service = new SysUserServiceImpl(
-                userRoleService, mock(SysRoleService.class), rolePermissionService, permissionService,
-                mock(PasswordEncoder.class));
+                mock(SysUserRoleService.class), mock(PasswordEncoder.class), mock(UserAuthAssembler.class),
+                mock(LoginUserSessionService.class));
+        ReflectionTestUtils.setField(service, "baseMapper", userMapper);
+        UserHolder.set(LoginUser.builder()
+                .userId("1")
+                .account("admin")
+                .userName("管理员")
+                .phone("13800138000")
+                .gender(true)
+                .avatar("avatar.png")
+                .type(0)
+                .status(true)
+                .roles(Set.of("admin"))
+                .permissions(Set.of("user:save"))
+                .build());
 
-        List<SysPermission> permissions = service.listUserPermissions("1", "dataScope");
+        UserInfoVO info = service.getCurrentUserInfo();
 
-        assertThat(permissions).extracting(SysPermission::getCode).containsExactly("depart");
+        assertThat(info.getId()).isEqualTo("1");
+        assertThat(info.getAccount()).isEqualTo("admin");
+        assertThat(info.getPhone()).isEqualTo("13800138000");
+        assertThat(info.getRoles()).containsExactly("admin");
+        assertThat(info.getPermissions()).containsExactly("user:save");
+        verifyNoInteractions(userMapper);
     }
 }

@@ -47,6 +47,7 @@ class AuthServiceImplTest {
                 .account("admin")
                 .password("encoded")
                 .userName("管理员")
+                .phone("13800138000")
                 .type(0)
                 .status(true)
                 .roles(Set.of("admin"))
@@ -63,6 +64,7 @@ class AuthServiceImplTest {
         ArgumentCaptor<LoginUser> captor = ArgumentCaptor.forClass(LoginUser.class);
         verify(tokenService).createToken(captor.capture());
         assertThat(captor.getValue().getUserId()).isEqualTo("1");
+        assertThat(captor.getValue().getPhone()).isEqualTo("13800138000");
         assertThat(captor.getValue().getRoles()).containsExactly("admin");
         assertThat(captor.getValue().getPermissions()).containsExactly("user:save");
     }

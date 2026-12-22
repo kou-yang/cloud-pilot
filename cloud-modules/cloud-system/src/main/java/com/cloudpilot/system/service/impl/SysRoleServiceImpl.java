@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
+import com.cloudpilot.common.base.util.CRUDUtil;
+import com.cloudpilot.common.base.util.CollStreamUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
 import com.cloudpilot.system.entity.SysRole;
 import com.cloudpilot.system.entity.SysRolePermission;
@@ -17,6 +19,7 @@ import com.cloudpilot.system.model.vo.RolePageVO;
 import com.cloudpilot.system.service.SysRolePermissionService;
 import com.cloudpilot.system.service.SysRoleService;
 import com.cloudpilot.system.service.SysUserRoleService;
+import com.cloudpilot.system.session.LoginUserSessionService;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
@@ -34,26 +37,28 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
 
     private final SysRolePermissionService rolePermissionService;
     private final SysUserRoleService userRoleService;
+    private final LoginUserSessionService sessionService;
 
     @Override
     public SysRole save(RoleSaveDTO dto) {
-        if (getByCode(dto.getCode()) != null) {
+        if (getBy(SysRole::getCode, dto.getCode()) != null) {
             throw new BusinessException(CommonErrorEnum.PARAMS_ERROR, "角色编码已存在");
         }
         SysRole entity = new SysRole();
         BeanUtils.copyProperties(dto, entity);
-        this.save(entity);
+        CRUDUtil.validateSaveSuccess(this.save(entity));
         return entity;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void remove(String id) {
-        if (!this.removeById(id)) {
-            throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
-        }
+        List<String> userIds = CollStreamUtils.toList(
+                userRoleService.listBy(SysUserRole::getRoleId, id), SysUserRole::getUserId);
+        CRUDUtil.validateDeleteSuccess(this.removeById(id));
         rolePermissionService.removeBy(SysRolePermission::getRoleId, id);
         userRoleService.removeBy(SysUserRole::getRoleId, id);
+        sessionService.refreshByUserIds(userIds);
     }
 
     @Override
@@ -62,14 +67,15 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
         if (old == null) {
             throw new BusinessException(CommonErrorEnum.NOT_FOUND_ERROR);
         }
-        if (StringUtils.isNotBlank(dto.getCode()) && !dto.getCode().equals(old.getCode())
-                && getByCode(dto.getCode()) != null) {
+        boolean codeChanged = StringUtils.isNotBlank(dto.getCode()) && !dto.getCode().equals(old.getCode());
+        if (codeChanged && getBy(SysRole::getCode, dto.getCode()) != null) {
             throw new BusinessException(CommonErrorEnum.PARAMS_ERROR, "角色编码已存在");
         }
         SysRole entity = new SysRole();
         BeanUtils.copyProperties(dto, entity);
-        if (!this.updateById(entity)) {
-            throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        CRUDUtil.validateUpdateSuccess(this.updateById(entity));
+        if (codeChanged) {
+            sessionService.refreshByRoleIds(List.of(dto.getId()));
         }
         return entity;
     }
@@ -81,11 +87,11 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
                 .like(StringUtils.isNotBlank(dto.getName()), SysRole::getName, dto.getName())
                 .like(StringUtils.isNotBlank(dto.getCode()), SysRole::getCode, dto.getCode())
                 .page(page);
-        List<RolePageVO> records = page.getRecords().stream().map(entity -> {
+        List<RolePageVO> records = CollStreamUtils.toList(page.getRecords(), entity -> {
             RolePageVO vo = new RolePageVO();
             BeanUtils.copyProperties(entity, vo);
             return vo;
-        }).toList();
+        });
         return CommonPage.restPage(records, page.getTotal());
     }
 

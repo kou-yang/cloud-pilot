@@ -4,8 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.cloudpilot.common.base.exception.BusinessException;
-import com.cloudpilot.common.base.exception.CommonErrorEnum;
+import com.cloudpilot.common.base.util.CRUDUtil;
+import com.cloudpilot.common.base.util.CollStreamUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
 import com.cloudpilot.system.entity.SysLog;
 import com.cloudpilot.system.mapper.SysLogMapper;
@@ -58,16 +58,12 @@ public class SysLogServiceImpl extends ServiceImpl<SysLogMapper, SysLog> impleme
 
     @Override
     public void remove(String id) {
-        if (!this.removeById(id)) {
-            throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
-        }
+        CRUDUtil.validateDeleteSuccess(this.removeById(id));
     }
 
     @Override
     public void removeBatch(List<String> ids) {
-        if (!this.removeByIds(ids)) {
-            throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
-        }
+        CRUDUtil.validateDeleteSuccess(this.removeByIds(ids));
     }
 
     private LambdaQueryWrapper<SysLog> buildQuery(String traceId, String level, String content,
@@ -81,10 +77,10 @@ public class SysLogServiceImpl extends ServiceImpl<SysLogMapper, SysLog> impleme
     }
 
     private List<LogPageVO> toVoList(List<SysLog> logs) {
-        return logs.stream().map(log -> {
+        return CollStreamUtils.toList(logs, log -> {
             LogPageVO vo = new LogPageVO();
             BeanUtils.copyProperties(log, vo);
             return vo;
-        }).toList();
+        });
     }
 }
