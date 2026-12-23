@@ -1,6 +1,6 @@
 package com.cloudpilot.system.log;
 
-import com.cloudpilot.common.log.dto.SysLogDTO;
+import com.cloudpilot.api.system.dto.SysLogDTO;
 import com.cloudpilot.system.entity.SysLog;
 import com.cloudpilot.system.service.SysLogService;
 import org.junit.jupiter.api.Test;

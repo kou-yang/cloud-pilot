@@ -1,5 +1,6 @@
 package com.cloudpilot.common.security.model;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -17,41 +18,44 @@ import java.util.Set;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(description = "登录用户信息")
 public class LoginUser implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
 
+    @Schema(description = "用户id")
     private String userId;
 
+    @Schema(description = "账号")
     private String account;
 
+    @Schema(description = "用户名")
     private String userName;
 
+    @Schema(description = "手机号")
     private String phone;
 
+    @Schema(description = "性别")
     private Boolean gender;
 
+    @Schema(description = "头像")
     private String avatar;
 
-    /**
-     * 用户类型：0-后台，1-移动端
-     */
+    @Schema(description = "用户类型：0-后台，1-移动端")
     private Integer type;
 
-    /**
-     * 状态：true-启用，false-禁用
-     */
+    @Schema(description = "状态：true-启用，false-禁用")
     private Boolean status;
 
-    /**
-     * 设备指纹，每次登录生成（暂未接入真实设备指纹采集）
-     */
+    @Schema(description = "设备指纹，每次登录生成（暂未接入真实设备指纹采集）")
     private String deviceFingerprint;
 
+    @Schema(description = "角色编码集合")
     @Builder.Default
     private Set<String> roles = Collections.emptySet();
 
+    @Schema(description = "权限标识集合")
     @Builder.Default
     private Set<String> permissions = Collections.emptySet();
 }

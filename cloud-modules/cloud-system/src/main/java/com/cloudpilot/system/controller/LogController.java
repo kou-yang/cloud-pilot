@@ -1,9 +1,9 @@
 package com.cloudpilot.system.controller;
 
+import com.cloudpilot.api.system.dto.SysLogDTO;
 import com.cloudpilot.common.base.result.Result;
 import com.cloudpilot.common.base.result.ResultUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
-import com.cloudpilot.common.log.dto.SysLogDTO;
 import com.cloudpilot.common.log.reporter.SysLogReporter;
 import com.cloudpilot.common.security.annotation.Inner;
 import com.cloudpilot.common.security.annotation.PreAuth;

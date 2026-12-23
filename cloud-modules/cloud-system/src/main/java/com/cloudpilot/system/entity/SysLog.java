@@ -3,7 +3,7 @@ package com.cloudpilot.system.entity;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.cloudpilot.common.log.dto.SysLogDTO;
+import com.cloudpilot.api.system.dto.SysLogDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

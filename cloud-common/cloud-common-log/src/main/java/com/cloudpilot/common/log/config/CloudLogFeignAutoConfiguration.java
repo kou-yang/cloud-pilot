@@ -1,14 +1,14 @@
 package com.cloudpilot.common.log.config;
 
-import com.cloudpilot.common.log.feign.SysLogReportClient;
+import com.cloudpilot.api.system.feign.SystemLogApi;
 import com.cloudpilot.common.log.reporter.RemoteSysLogReporter;
 import com.cloudpilot.common.log.reporter.SysLogReporter;
 import feign.RequestInterceptor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -18,12 +18,12 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnClass(RequestInterceptor.class)
 @ConditionalOnMissingBean(SysLogReporter.class)
-@EnableFeignClients(clients = SysLogReportClient.class)
 public class CloudLogFeignAutoConfiguration {
 
     @Bean
+    @ConditionalOnBean(SystemLogApi.class)
     @ConditionalOnMissingBean
-    public SysLogReporter sysLogReporter(SysLogReportClient sysLogReportClient) {
-        return new RemoteSysLogReporter(sysLogReportClient);
+    public SysLogReporter sysLogReporter(SystemLogApi systemLogApi) {
+        return new RemoteSysLogReporter(systemLogApi);
     }
 }

@@ -1,6 +1,6 @@
 package com.cloudpilot.common.log.reporter;
 
-import com.cloudpilot.common.log.dto.SysLogDTO;
+import com.cloudpilot.api.system.dto.SysLogDTO;
 
 /**
  * 操作日志上报接口

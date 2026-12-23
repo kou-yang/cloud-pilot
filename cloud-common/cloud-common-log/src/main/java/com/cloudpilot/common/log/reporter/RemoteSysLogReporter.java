@@ -1,7 +1,7 @@
 package com.cloudpilot.common.log.reporter;
 
-import com.cloudpilot.common.log.dto.SysLogDTO;
-import com.cloudpilot.common.log.feign.SysLogReportClient;
+import com.cloudpilot.api.system.dto.SysLogDTO;
+import com.cloudpilot.api.system.feign.SystemLogApi;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -10,10 +10,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RemoteSysLogReporter implements SysLogReporter {
 
-    private final SysLogReportClient reportClient;
+    private final SystemLogApi systemLogApi;
 
     @Override
     public void report(SysLogDTO dto) {
-        reportClient.report(dto);
+        systemLogApi.report(dto);
     }
 }

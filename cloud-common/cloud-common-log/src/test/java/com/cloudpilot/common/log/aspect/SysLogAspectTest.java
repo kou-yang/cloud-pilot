@@ -1,10 +1,10 @@
 package com.cloudpilot.common.log.aspect;
 
+import com.cloudpilot.api.system.dto.SysLogDTO;
 import com.cloudpilot.common.base.constant.TraceConstants;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
 import com.cloudpilot.common.log.annotation.SysLog;
-import com.cloudpilot.common.log.dto.SysLogDTO;
 import com.cloudpilot.common.log.reporter.SysLogReporter;
 import com.cloudpilot.common.security.context.UserHolder;
 import com.cloudpilot.common.security.model.LoginUser;
