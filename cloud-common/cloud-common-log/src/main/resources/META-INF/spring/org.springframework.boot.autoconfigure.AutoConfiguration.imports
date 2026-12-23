@@ -1,0 +1,2 @@
+com.cloudpilot.common.log.config.CloudLogFeignAutoConfiguration
+com.cloudpilot.common.log.config.CloudLogAutoConfiguration

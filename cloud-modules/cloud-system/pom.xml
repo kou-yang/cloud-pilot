@@ -35,6 +35,10 @@
         </dependency>
         <dependency>
             <groupId>com.cloudpilot</groupId>
+            <artifactId>cloud-common-log</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cloudpilot</groupId>
             <artifactId>cloud-system-api</artifactId>
         </dependency>
         <dependency>

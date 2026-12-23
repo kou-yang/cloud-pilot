@@ -6,6 +6,7 @@ import com.cloudpilot.auth.model.vo.AuthUserInfoVO;
 import com.cloudpilot.auth.service.AuthService;
 import com.cloudpilot.common.base.result.Result;
 import com.cloudpilot.common.base.result.ResultUtils;
+import com.cloudpilot.common.log.annotation.SysLog;
 import com.cloudpilot.common.redis.annotation.RateLimiter;
 import com.cloudpilot.common.security.model.TokenPair;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,6 +27,7 @@ public class AuthController {
     private final AuthService authService;
 
     @Operation(summary = "登录")
+    @SysLog(module = "认证", operation = "登录")
     @RateLimiter(time = 60L, count = 10)
     @PostMapping("/login")
     public Result<TokenPair> login(@Validated @RequestBody LoginDTO dto) {
@@ -39,6 +41,7 @@ public class AuthController {
     }
 
     @Operation(summary = "登出")
+    @SysLog(module = "认证", operation = "登出")
     @PostMapping("/logout")
     public Result<Void> logout() {
         authService.logout();

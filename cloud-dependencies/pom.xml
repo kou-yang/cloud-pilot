@@ -84,6 +84,11 @@
             </dependency>
             <dependency>
                 <groupId>com.cloudpilot</groupId>
+                <artifactId>cloud-common-log</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cloudpilot</groupId>
                 <artifactId>cloud-system-api</artifactId>
                 <version>${project.version}</version>
             </dependency>

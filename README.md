@@ -28,7 +28,8 @@ cloud-pilot
 │   ├── cloud-common-data     -- MyBatis-Plus、Druid、分页模型、基础 Service、数据权限（@DataScope）
 │   ├── cloud-common-redis    -- Redis 封装、Redisson 锁、限流、幂等
 │   ├── cloud-common-security -- 登录校验拦截器、@PreAuth 权限校验、TokenService
-│   └── cloud-common-feign    -- Feign 自动配置，透传 Authorization/traceId/内部凭证
+│   ├── cloud-common-feign    -- Feign 自动配置，透传 Authorization/traceId/内部凭证
+│   └── cloud-common-log      -- @SysLog 操作日志切面、异步上报（Feign 到 cloud-system）
 ├── cloud-api
 │   └── cloud-system-api      -- 系统服务对外 DTO 与 Feign 接口
 ├── cloud-gateway             -- 网关服务 [9999]：路由、JWT 验签与会话校验、限流、CORS、traceId、Knife4j 聚合
@@ -118,8 +119,11 @@ docker compose up -d --build
 
 ## 日志
 
-- 控制台输出与按天滚动的文件日志 `logs/cloud-system.log`（保留 180 天）。
-- `cloud-system` 中 `com.cloudpilot` 包的 INFO 及以上日志会异步写入 `sys_log` 表，附带 `traceId` 与操作用户 `userId`；每天 01:00 定时清理 7 天前的日志。
+- **运行日志**：各服务统一通过 `cloud-common-base` 的 `logback-spring.xml` 公共片段输出控制台与按天滚动的文件日志 `logs/{服务名}.log`（保留 180 天，带 `traceId`），不写业务库；后续可接 ELK / Loki 等采集系统。各服务只需保留一个引用公共片段的 `logback-spring.xml`。
+- **操作日志**：在 Controller 方法上标注 `@SysLog(module = "认证", operation = "登录")`，`cloud-common-log` 的切面会自动采集用户、服务名、请求方式/地址、脱敏后的请求参数、耗时、异常、`traceId`、IP，并异步上报：
+  - 业务服务引入 `cloud-common-log` 依赖即可，默认通过 Feign 上报到 `cloud-system` 的内部接口 `POST /admin/log/report`（`@Inner`），无需数据源；
+  - `cloud-system` 提供 `LocalSysLogReporter` 直接写入 `sys_log` 表（覆盖默认远程上报实现），并保留分页/游标查询、删除、每天 01:00 清理 7 天前日志；
+  - 上报失败只记录本地 warn 日志，不影响业务请求；如需更换为 MQ 或独立日志服务，实现 `SysLogReporter` 接口即可。
 
 ## 认证与鉴权
 

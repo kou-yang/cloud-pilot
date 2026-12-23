@@ -23,5 +23,6 @@
         <module>cloud-common-redis</module>
         <module>cloud-common-security</module>
         <module>cloud-common-feign</module>
+        <module>cloud-common-log</module>
     </modules>
 </project>

@@ -83,19 +83,33 @@ create index sys_user_role_role_id_index
 
 create table if not exists sys_log
 (
-    id       varchar(64) not null comment 'id' primary key,
-    trace_id varchar(64) null comment 'trace_id',
-    level    varchar(10) null comment '日志级别',
-    time     datetime    null comment '时间',
-    content  text        null comment '日志内容',
-    user_id  varchar(64) null comment '操作用户id'
-) engine = InnoDB default charset = utf8mb4 comment = '日志';
+    id             varchar(64)   not null comment 'id' primary key,
+    trace_id       varchar(64)   null comment 'trace_id',
+    level          varchar(10)   null comment '日志级别',
+    time           datetime      null comment '时间',
+    content        text          null comment '日志内容',
+    user_id        varchar(64)   null comment '操作用户id',
+    service        varchar(64)   null comment '服务名称',
+    module         varchar(64)   null comment '模块名称',
+    operation      varchar(128)  null comment '操作描述',
+    method         varchar(255)  null comment '处理方法',
+    request_method varchar(16)   null comment '请求方式',
+    request_uri    varchar(255)  null comment '请求地址',
+    request_params text          null comment '请求参数',
+    cost_time      bigint        null comment '耗时(毫秒)',
+    success        tinyint(1)    null comment '是否成功',
+    error_msg      varchar(1000) null comment '错误信息',
+    ip             varchar(64)   null comment '客户端IP'
+) engine = InnoDB default charset = utf8mb4 comment = '操作日志';
 
 create index sys_log_time_index
     on sys_log (time);
 
 create index sys_log_trace_id_index
     on sys_log (trace_id);
+
+create index sys_log_service_index
+    on sys_log (service);
 
 -- 初始管理员账号：admin / 1，首次登录后请及时修改密码
 insert into sys_user (id, account, password, user_name, type, create_time)

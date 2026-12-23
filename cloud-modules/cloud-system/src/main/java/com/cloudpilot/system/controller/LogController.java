@@ -3,6 +3,9 @@ package com.cloudpilot.system.controller;
 import com.cloudpilot.common.base.result.Result;
 import com.cloudpilot.common.base.result.ResultUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
+import com.cloudpilot.common.log.dto.SysLogDTO;
+import com.cloudpilot.common.log.reporter.SysLogReporter;
+import com.cloudpilot.common.security.annotation.Inner;
 import com.cloudpilot.common.security.annotation.PreAuth;
 import com.cloudpilot.common.web.model.request.PrimaryKeyDTO;
 import com.cloudpilot.common.web.model.request.PrimaryKeysDTO;
@@ -30,6 +33,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class LogController {
 
     private final SysLogService logService;
+    private final SysLogReporter sysLogReporter;
+
+    @Inner
+    @Operation(summary = "上报操作日志（服务间内部调用）")
+    @PostMapping("/report")
+    public Result<Void> report(@RequestBody SysLogDTO dto) {
+        sysLogReporter.report(dto);
+        return ResultUtils.success();
+    }
 
     @Operation(summary = "删除")
     @PreAuth("hasPermission('log:delete')")
