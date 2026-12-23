@@ -28,6 +28,8 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.util.Objects;
+
 /**
  * 网关 JWT 验签与会话校验过滤器
  *
@@ -75,7 +77,7 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
                 .get(AuthRedisKeys.accessToken(userId, deviceFingerprint))
                 .defaultIfEmpty("")
                 .flatMap(storedToken -> {
-                    if (!StringUtils.equals(token, storedToken)) {
+                    if (!Objects.equals(token, storedToken)) {
                         return unauthorized(exchange, CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
                     }
                     ServerHttpRequest mutatedRequest = request.mutate()

@@ -1,6 +1,7 @@
 package com.cloudpilot.common.web.advice;
 
 import com.cloudpilot.common.base.result.Result;
+import com.cloudpilot.common.web.config.GlobalResponseProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
@@ -19,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GlobalResponseBodyAdviceTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final GlobalResponseBodyAdvice advice = new GlobalResponseBodyAdvice(objectMapper, "", true);
+    private final GlobalResponseBodyAdvice advice = new GlobalResponseBodyAdvice(objectMapper, "", properties(true));
 
     @Test
     void shouldWrapPlainBody() throws Exception {
@@ -57,8 +58,14 @@ class GlobalResponseBodyAdviceTest {
 
     @Test
     void shouldNotSupportWhenDisabled() throws Exception {
-        GlobalResponseBodyAdvice disabled = new GlobalResponseBodyAdvice(objectMapper, "", false);
+        GlobalResponseBodyAdvice disabled = new GlobalResponseBodyAdvice(objectMapper, "", properties(false));
         assertThat(disabled.supports(methodParameter(), null)).isFalse();
+    }
+
+    private GlobalResponseProperties properties(boolean enabled) {
+        GlobalResponseProperties properties = new GlobalResponseProperties();
+        properties.setEnabled(enabled);
+        return properties;
     }
 
     private ServerHttpRequest request(String path) {

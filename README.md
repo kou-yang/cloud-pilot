@@ -117,6 +117,21 @@ docker compose up -d --build
 | `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` | Redis 地址 |
 | `REDIS_PASSWORD` / `REDIS_DATABASE` | 空 / `0` | Redis 密码与库 |
 
+## 配置热刷新
+
+- 各服务本地 `application.yml` 已开启 `spring.cloud.nacos.config.refresh-enabled: true`，Nacos 中修改配置并发布后自动刷新，无需重启。
+- `@ConfigurationProperties` 配置类（`jwt.*`、`internal.*`、`security.permit-urls`、`gateway.auth.whitelist`、`global-response-switch.enabled` 等）在配置刷新时会自动重新绑定，直接读取最新值。
+- 通过 `@Value` 注入配置的 Bean 不会自动刷新，需要在类或 `@Bean` 方法上加 `@RefreshScope`，配置变更后该 Bean 会被重建并重新注入最新值，例如：
+  ```java
+  @RefreshScope
+  @Component
+  public class SecretHolder {
+      @Value("${your.secret}")
+      private String secret;
+  }
+  ```
+- 数据源、Redis、端口等启动期配置不支持热刷新，变更后重启服务即可。
+
 ## 日志
 
 - **运行日志**：各服务统一通过 `cloud-common-base` 的 `logback-spring.xml` 公共片段输出控制台与按天滚动的文件日志 `logs/{服务名}.log`（保留 180 天，带 `traceId`），不写业务库；后续可接 ELK / Loki 等采集系统。各服务只需保留一个引用公共片段的 `logback-spring.xml`。

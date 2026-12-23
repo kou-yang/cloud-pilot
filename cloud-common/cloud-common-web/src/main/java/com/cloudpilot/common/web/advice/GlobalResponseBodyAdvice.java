@@ -2,6 +2,7 @@ package com.cloudpilot.common.web.advice;
 
 import com.cloudpilot.common.base.result.Result;
 import com.cloudpilot.common.base.result.ResultUtils;
+import com.cloudpilot.common.web.config.GlobalResponseProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -29,11 +30,11 @@ public class GlobalResponseBodyAdvice implements ResponseBodyAdvice<Object> {
 
     private final ObjectMapper objectMapper;
     private final String contextPath;
-    private final boolean enabled;
+    private final GlobalResponseProperties properties;
 
     @Override
     public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
-        return enabled && !BasicErrorController.class.isAssignableFrom(returnType.getDeclaringClass());
+        return properties.isEnabled() && !BasicErrorController.class.isAssignableFrom(returnType.getDeclaringClass());
     }
 
     @SneakyThrows

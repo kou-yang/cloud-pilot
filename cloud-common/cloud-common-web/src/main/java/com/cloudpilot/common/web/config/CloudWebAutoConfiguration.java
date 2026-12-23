@@ -26,6 +26,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
@@ -42,6 +43,7 @@ import java.util.TimeZone;
  */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@EnableConfigurationProperties(GlobalResponseProperties.class)
 public class CloudWebAutoConfiguration {
 
     private static final String DATE_TIME_PATTERN = "yyyy-MM-dd HH:mm:ss";
@@ -57,9 +59,9 @@ public class CloudWebAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public GlobalResponseBodyAdvice globalResponseBodyAdvice(ObjectMapper objectMapper,
-                                                             @Value("${server.servlet.context-path:}") String contextPath,
-                                                             @Value("${global-response-switch.enabled:false}") boolean enabled) {
-        return new GlobalResponseBodyAdvice(objectMapper, contextPath, enabled);
+                                                             GlobalResponseProperties globalResponseProperties,
+                                                             @Value("${server.servlet.context-path:}") String contextPath) {
+        return new GlobalResponseBodyAdvice(objectMapper, contextPath, globalResponseProperties);
     }
 
     @Bean

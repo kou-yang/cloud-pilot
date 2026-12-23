@@ -11,6 +11,8 @@ import com.cloudpilot.common.security.model.TokenPair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
 import java.time.Duration;
 import java.util.Set;
@@ -23,6 +25,9 @@ import static org.mockito.Mockito.*;
 class TokenServiceTest {
 
     private final RedisService redisService = mock(RedisService.class);
+    private final StringRedisTemplate stringRedisTemplate = mock(StringRedisTemplate.class);
+    @SuppressWarnings("unchecked")
+    private final ValueOperations<String, String> valueOperations = mock(ValueOperations.class);
     private JwtProperties jwtProperties;
     private JwtUtils jwtUtils;
     private TokenService tokenService;
@@ -36,7 +41,8 @@ class TokenServiceTest {
         jwtProperties.setAccessTokenTtl(Duration.ofMinutes(30));
         jwtProperties.setRefreshTokenTtl(Duration.ofDays(7));
         jwtUtils = new JwtUtils(jwtProperties);
-        tokenService = new TokenService(jwtUtils, jwtProperties, redisService);
+        when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
+        tokenService = new TokenService(jwtUtils, jwtProperties, redisService, stringRedisTemplate);
         loginUser = LoginUser.builder()
                 .userId("1")
                 .account("admin")
@@ -53,9 +59,9 @@ class TokenServiceTest {
         assertThat(deviceFingerprint).isNotBlank();
         assertThat(pair.refreshToken()).isNotBlank();
         assertThat(pair.expiresIn()).isEqualTo(Duration.ofMinutes(30).toSeconds());
-        verify(redisService).set("cloudpilot:auth:access:1:" + deviceFingerprint, pair.accessToken(),
+        verify(valueOperations).set("cloudpilot:auth:access:1:" + deviceFingerprint, pair.accessToken(),
                 jwtProperties.getAccessTokenTtl());
-        verify(redisService).set("cloudpilot:auth:refresh:1:" + deviceFingerprint, pair.refreshToken(),
+        verify(valueOperations).set("cloudpilot:auth:refresh:1:" + deviceFingerprint, pair.refreshToken(),
                 jwtProperties.getRefreshTokenTtl());
         ArgumentCaptor<LoginUser> loginUserCaptor = ArgumentCaptor.forClass(LoginUser.class);
         verify(redisService).set(eq("cloudpilot:auth:login:1:" + deviceFingerprint), loginUserCaptor.capture(),
@@ -73,9 +79,9 @@ class TokenServiceTest {
         assertThat(secondDevice).isNotEqualTo(firstDevice);
         LoginUser firstLoginUser = LoginUser.builder().userId("1").deviceFingerprint(firstDevice).build();
         LoginUser secondLoginUser = LoginUser.builder().userId("1").deviceFingerprint(secondDevice).build();
-        when(redisService.get("cloudpilot:auth:access:1:" + firstDevice, String.class)).thenReturn(first.accessToken());
+        when(valueOperations.get("cloudpilot:auth:access:1:" + firstDevice)).thenReturn(first.accessToken());
         when(redisService.get("cloudpilot:auth:login:1:" + firstDevice, LoginUser.class)).thenReturn(firstLoginUser);
-        when(redisService.get("cloudpilot:auth:access:1:" + secondDevice, String.class)).thenReturn(second.accessToken());
+        when(valueOperations.get("cloudpilot:auth:access:1:" + secondDevice)).thenReturn(second.accessToken());
         when(redisService.get("cloudpilot:auth:login:1:" + secondDevice, LoginUser.class)).thenReturn(secondLoginUser);
 
         assertThat(tokenService.verifyAccessToken(first.accessToken())).isEqualTo(firstLoginUser);
@@ -86,7 +92,7 @@ class TokenServiceTest {
     void shouldVerifyAccessToken() {
         TokenPair pair = tokenService.createToken(loginUser);
         String deviceFingerprint = jwtUtils.getDeviceFingerprint(jwtUtils.verifyAccessToken(pair.accessToken()));
-        when(redisService.get("cloudpilot:auth:access:1:" + deviceFingerprint, String.class))
+        when(valueOperations.get("cloudpilot:auth:access:1:" + deviceFingerprint))
                 .thenReturn(pair.accessToken());
         when(redisService.get("cloudpilot:auth:login:1:" + deviceFingerprint, LoginUser.class))
                 .thenReturn(loginUser);
@@ -100,7 +106,7 @@ class TokenServiceTest {
     void shouldRejectWhenAccessTokenNotMatchRedis() {
         TokenPair pair = tokenService.createToken(loginUser);
         String deviceFingerprint = jwtUtils.getDeviceFingerprint(jwtUtils.verifyAccessToken(pair.accessToken()));
-        when(redisService.get("cloudpilot:auth:access:1:" + deviceFingerprint, String.class))
+        when(valueOperations.get("cloudpilot:auth:access:1:" + deviceFingerprint))
                 .thenReturn("another-token");
 
         BusinessException ex = catchThrowableOfType(
@@ -114,7 +120,7 @@ class TokenServiceTest {
     void shouldRefreshTokenAndRotateInSameDevice() {
         TokenPair pair = tokenService.createToken(loginUser);
         String deviceFingerprint = jwtUtils.getDeviceFingerprint(jwtUtils.verifyAccessToken(pair.accessToken()));
-        when(redisService.get("cloudpilot:auth:refresh:1:" + deviceFingerprint, String.class))
+        when(valueOperations.get("cloudpilot:auth:refresh:1:" + deviceFingerprint))
                 .thenReturn(pair.refreshToken());
         when(redisService.get("cloudpilot:auth:login:1:" + deviceFingerprint, LoginUser.class))
                 .thenReturn(loginUser);
@@ -124,9 +130,9 @@ class TokenServiceTest {
         DecodedJWT refreshedJwt = jwtUtils.verifyAccessToken(refreshed.accessToken());
         assertThat(jwtUtils.getDeviceFingerprint(refreshedJwt)).isEqualTo(deviceFingerprint);
         assertThat(refreshed.accessToken()).isNotEqualTo(pair.accessToken());
-        verify(redisService).set("cloudpilot:auth:access:1:" + deviceFingerprint, refreshed.accessToken(),
+        verify(valueOperations).set("cloudpilot:auth:access:1:" + deviceFingerprint, refreshed.accessToken(),
                 jwtProperties.getAccessTokenTtl());
-        verify(redisService).set("cloudpilot:auth:refresh:1:" + deviceFingerprint, refreshed.refreshToken(),
+        verify(valueOperations).set("cloudpilot:auth:refresh:1:" + deviceFingerprint, refreshed.refreshToken(),
                 jwtProperties.getRefreshTokenTtl());
     }
 
@@ -152,8 +158,8 @@ class TokenServiceTest {
     void shouldLogoutCurrentDevice() {
         tokenService.logout("1", "device-1");
 
-        verify(redisService).delete("cloudpilot:auth:access:1:device-1");
-        verify(redisService).delete("cloudpilot:auth:refresh:1:device-1");
+        verify(stringRedisTemplate).delete("cloudpilot:auth:access:1:device-1");
+        verify(stringRedisTemplate).delete("cloudpilot:auth:refresh:1:device-1");
         verify(redisService).delete("cloudpilot:auth:login:1:device-1");
     }
 }

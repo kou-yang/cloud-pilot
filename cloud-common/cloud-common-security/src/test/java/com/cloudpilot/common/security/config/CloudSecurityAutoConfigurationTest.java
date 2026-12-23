@@ -12,6 +12,7 @@ import com.cloudpilot.common.security.service.TokenService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -22,6 +23,7 @@ class CloudSecurityAutoConfigurationTest {
 
     private final WebApplicationContextRunner contextRunner = new WebApplicationContextRunner()
             .withBean(RedisService.class, () -> mock(RedisService.class))
+            .withBean(StringRedisTemplate.class, () -> mock(StringRedisTemplate.class))
             .withConfiguration(AutoConfigurations.of(CloudBaseAutoConfiguration.class, CloudSecurityAutoConfiguration.class));
 
     @Test
