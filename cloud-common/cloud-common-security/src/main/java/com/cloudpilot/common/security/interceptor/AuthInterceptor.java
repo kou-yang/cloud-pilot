@@ -7,6 +7,7 @@ import com.cloudpilot.common.base.exception.CommonErrorEnum;
 import com.cloudpilot.common.security.context.UserHolder;
 import com.cloudpilot.common.security.model.LoginUser;
 import com.cloudpilot.common.security.service.TokenService;
+import com.cloudpilot.common.security.util.InnerUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,7 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod()) || InnerUtils.isInner(handler)) {
             return true;
         }
         LoginUser loginUser = resolveGatewayUser(request);

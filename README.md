@@ -127,6 +127,7 @@ docker compose up -d --build
 - 角色、权限、用户信息发生变更（分配角色/权限、角色或权限增删改、用户信息修改或删除）时，自动同步更新相关用户 Redis 会话中的角色、权限与用户信息，保留原会话过期时间；用户删除时清理其全部会话。
 - 网关统一完成 JWT 验签与 Redis 会话校验（已注销/被顶掉的 token 在网关直接返回 401），通过后注入 `X-User-Id`、`X-Device-Fingerprint`、`X-Internal-Token` 与 `X-Trace-Id`，并清理外部传入的同名请求头。
 - 下游服务拦截器识别可信网关请求头后直接按用户标识从 Redis 加载登录信息，不再重复验签与校验会话；直连服务（无网关请求头）时回退为校验 `Authorization` 令牌。接口使用 `@PreAuth("hasPermission('user:save')")` 校验权限码。
+- 服务间内部接口：在 Controller 方法（或类）上标注 `@Inner`，该接口跳过用户登录鉴权，改为校验服务间调用凭证（`X-Internal-Token` + `X-Internal-Request`，由 Feign 拦截器自动附加）；网关会剥离外部请求的这两个请求头，防止外部经网关伪造内部调用。内部接口不加载用户上下文（`UserHolder` 为空）。
 - 网关路由通过 `RequestRateLimiter` + Redis 令牌桶按客户端 IP 限流（默认 10 次/秒、突发 20）；登录接口另有 `@RateLimiter` 按 IP 限流（60 秒 10 次）。
 
 ## 全局 Jackson 配置

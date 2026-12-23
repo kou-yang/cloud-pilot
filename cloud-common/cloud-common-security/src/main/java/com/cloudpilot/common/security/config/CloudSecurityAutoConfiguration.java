@@ -33,8 +33,6 @@ import java.util.List;
 @EnableConfigurationProperties(SecurityProperties.class)
 public class CloudSecurityAutoConfiguration {
 
-    private static final List<String> INTERNAL_URL_PATTERNS = List.of("/inner/**");
-
     @Bean
     @ConditionalOnMissingBean
     public PasswordEncoder passwordEncoder() {
@@ -71,14 +69,13 @@ public class CloudSecurityAutoConfiguration {
                 if (securityProperties.getPermitUrls() != null) {
                     excludes.addAll(securityProperties.getPermitUrls());
                 }
-                excludes.addAll(INTERNAL_URL_PATTERNS);
+                registry.addInterceptor(internalAuthInterceptor)
+                        .order(0)
+                        .addPathPatterns("/**");
                 registry.addInterceptor(authInterceptor)
                         .order(1)
                         .addPathPatterns("/**")
                         .excludePathPatterns(excludes.toArray(String[]::new));
-                registry.addInterceptor(internalAuthInterceptor)
-                        .order(1)
-                        .addPathPatterns(INTERNAL_URL_PATTERNS.toArray(String[]::new));
             }
         };
     }

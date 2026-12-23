@@ -1,8 +1,10 @@
 package com.cloudpilot.system.controller;
 
+import com.cloudpilot.api.system.dto.UserAuthDTO;
 import com.cloudpilot.common.base.result.Result;
 import com.cloudpilot.common.base.result.ResultUtils;
 import com.cloudpilot.common.data.model.response.CommonPage;
+import com.cloudpilot.common.security.annotation.Inner;
 import com.cloudpilot.common.security.annotation.PreAuth;
 import com.cloudpilot.common.web.model.request.PrimaryKeyDTO;
 import com.cloudpilot.system.model.dto.*;
@@ -26,6 +28,13 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final SysUserService userService;
+
+    @Inner
+    @Operation(summary = "根据账号查询用户认证信息（服务间内部调用）")
+    @GetMapping("/account/{account}")
+    public Result<UserAuthDTO> getByAccount(@PathVariable("account") String account) {
+        return ResultUtils.success(userService.getAuthUserByAccount(account));
+    }
 
     @Operation(summary = "保存")
     @PreAuth("hasPermission('user:save')")

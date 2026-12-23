@@ -4,6 +4,7 @@ import com.cloudpilot.common.base.config.InternalProperties;
 import com.cloudpilot.common.base.constant.HeaderConstants;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
+import com.cloudpilot.common.security.annotation.Inner;
 import com.cloudpilot.common.security.context.UserHolder;
 import com.cloudpilot.common.security.model.LoginUser;
 import com.cloudpilot.common.security.service.TokenService;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.method.HandlerMethod;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -64,6 +66,23 @@ class AuthInterceptorTest {
 
         assertThat(ex).isNotNull();
         assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.NOT_LOGIN_ERROR.getCode());
+    }
+
+    @Test
+    void shouldSkipUserAuthForInnerHandler() throws Exception {
+        HandlerMethod handler = new HandlerMethod(new InnerController(), InnerController.class.getMethod("inner"));
+
+        assertThat(interceptor.preHandle(new MockHttpServletRequest(), new MockHttpServletResponse(), handler))
+                .isTrue();
+        assertThat(UserHolder.get()).isNull();
+        verifyNoInteractions(tokenService);
+    }
+
+    static class InnerController {
+
+        @Inner
+        public void inner() {
+        }
     }
 
     private MockHttpServletRequest gatewayRequest(String userId, String deviceFingerprint) {
