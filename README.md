@@ -83,7 +83,7 @@ mvn clean package -DskipTests
 docker compose up -d --build
 ```
 
-启动后通过网关 `http://localhost:9999` 访问后端接口，Nacos 控制台为 `http://localhost:8080`（Nacos 3 默认控制台端口）。
+启动后通过网关 `http://localhost:9999` 访问后端接口，Nacos 控制台为 `http://localhost:8080`（Nacos 3 默认控制台端口），日志中心 Grafana 为 `http://localhost:3000`（账号 `admin` / `admin`）。
 
 > 容器内通过环境变量覆盖连接地址（`NACOS_ADDR=nacos:8848`、`MYSQL_HOST=mysql`、`REDIS_HOST=redis`），本地 `application-{profile}.yml` 中均以环境变量占位并提供 localhost 默认值。若 Nacos 中已维护配置，请保持配置项同样使用占位符写法，否则会覆盖本地配置导致容器内连接失败。
 
@@ -134,7 +134,13 @@ docker compose up -d --build
 
 ## 日志
 
-- **运行日志**：各服务统一通过 `cloud-common-base` 的 `logback-spring.xml` 公共片段输出控制台与按天滚动的文件日志 `logs/{服务名}.log`（保留 180 天，带 `traceId`），不写业务库；后续可接 ELK / Loki 等采集系统。各服务只需保留一个引用公共片段的 `logback-spring.xml`。
+- **运行日志**：各服务统一通过 `cloud-common-base` 的 `logback-spring.xml` 公共片段输出控制台与按天滚动的文件日志 `logs/{服务名}.log`（保留 180 天，带 `traceId`），不写业务库。各服务只需保留一个引用公共片段的 `logback-spring.xml`。
+- **日志集中查询（Loki + Promtail + Grafana）**：`docker compose up -d loki promtail grafana` 即可启动日志中心，Promtail 采集宿主机 `logs/*.log`（本地 IDE 运行的服务同样会被采集，容器内服务通过 `./logs:/app/logs` 挂载共用该目录），自动打上 `job=cloud-pilot`、`service={服务名}` 标签并合并异常堆栈多行日志。
+  - 打开 Grafana `http://localhost:3000`（`admin` / `admin`）→ Explore → 选择 Loki 数据源；
+  - 查看某个服务日志：`{service="cloud-auth"}`；
+  - 按一次请求的 traceId 跨服务串联查询（traceId 取自响应头 `X-Trace-Id`）：`{service=~".+"} |= "<traceId>"`；
+  - 只看错误日志：`{service=~".+"} |= "ERROR"`。
+  - 本地不启动 Loki 时，也可用 `grep <traceId> logs/*.log` 快速串联各服务日志。
 - **操作日志**：在 Controller 方法上标注 `@SysLog(module = "认证", operation = "登录")`，`cloud-common-log` 的切面会自动采集用户、服务名、请求方式/地址、脱敏后的请求参数、耗时、异常、`traceId`、IP，并异步上报：
   - 业务服务引入 `cloud-common-log` 依赖并配置 `@EnableFeignClients(basePackages = "com.cloudpilot.api")` 即可，默认通过 `cloud-system-api` 中的 `SystemLogApi`（Feign）上报到 `cloud-system` 的内部接口 `POST /admin/log/report`（`@Inner`），无需数据源；
   - `cloud-system` 提供 `LocalSysLogReporter` 直接写入 `sys_log` 表（覆盖默认远程上报实现），并保留分页/游标查询、删除、每天 01:00 清理 7 天前日志；

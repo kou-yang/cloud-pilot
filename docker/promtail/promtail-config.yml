@@ -1,0 +1,30 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  # 采集各服务 logs/{服务名}.log，本地进程与容器共用同一日志目录
+  - job_name: cloud-pilot
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: cloud-pilot
+          __path__: /var/log/cloudpilot/*.log
+    pipeline_stages:
+      # 异常堆栈等非时间开头的行合并到上一条日志
+      - multiline:
+          firstline: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}'
+          max_wait_time: 3s
+      # 从文件名提取服务名作为 service 标签，如 cloud-auth.log -> cloud-auth
+      - regex:
+          source: filename
+          expression: '.*/(?P<service>[^/]+)\.log'
+      - labels:
+          service:
