@@ -33,8 +33,16 @@ springdoc:
     enabled: false
 
 security:
+  jwt:
+    secret: ${JWT_SECRET:cloud-pilot-default-jwt-secret-please-change-in-production}
+    issuer: cloud-pilot
+    access-token-ttl: 30m
+    refresh-token-ttl: 7d
   permit-urls:
     - /auth/login
     - /auth/refresh
     - /actuator/**
     - /error
+
+internal:
+  secret: ${INTERNAL_SECRET:cloudpilot-internal-secret-change-me}

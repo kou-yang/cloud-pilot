@@ -8,13 +8,15 @@ import java.time.Duration;
 /**
  * JWT 配置
  *
- * <p>生产环境请通过环境变量 SECURITY_JWT_SECRET 或配置中心覆盖默认密钥。</p>
+ * <p>配置项未配置时使用默认密钥，生产环境请通过环境变量 JWT_SECRET 或配置中心覆盖。</p>
  */
 @Data
 @ConfigurationProperties(prefix = "security.jwt")
 public class JwtProperties {
 
-    private String secret = "cloud-pilot-default-jwt-secret-please-change-in-production";
+    public static final String DEFAULT_SECRET = "cloud-pilot-default-jwt-secret-please-change-in-production";
+
+    private String secret = DEFAULT_SECRET;
 
     private String issuer = "cloud-pilot";
 

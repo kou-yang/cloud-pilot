@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -37,6 +38,8 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> implements SysUserService {
+
+    private static final String BUILT_IN_ADMIN_ID = "1";
 
     private final SysUserRoleService userRoleService;
     private final PasswordEncoder passwordEncoder;
@@ -62,6 +65,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void remove(String id) {
+        checkNotBuiltInAdmin(id, "删除");
+        LoginUser current = UserHolder.get();
+        if (current != null && Objects.equals(current.getUserId(), id)) {
+            throw new BusinessException(CommonErrorEnum.OPERATION_ERROR, "不能删除当前登录用户");
+        }
         if (!this.removeById(id)) {
             throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
         }
@@ -71,6 +79,13 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
     @Override
     public SysUser update(UserUpdateDTO dto) {
+        if (Boolean.FALSE.equals(dto.getStatus())) {
+            checkNotBuiltInAdmin(dto.getId(), "禁用");
+            LoginUser current = UserHolder.get();
+            if (current != null && Objects.equals(current.getUserId(), dto.getId())) {
+                throw new BusinessException(CommonErrorEnum.OPERATION_ERROR, "不能禁用当前登录用户");
+            }
+        }
         SysUser old = getById(dto.getId());
         if (old == null) {
             throw new BusinessException(CommonErrorEnum.NOT_FOUND_ERROR);
@@ -164,6 +179,12 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         update.setPassword(passwordEncoder.encode(dto.getNewPassword()));
         if (!this.updateById(update)) {
             throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
+        }
+    }
+
+    private void checkNotBuiltInAdmin(String id, String action) {
+        if (BUILT_IN_ADMIN_ID.equals(id)) {
+            throw new BusinessException(CommonErrorEnum.OPERATION_ERROR, "内置管理员不允许" + action);
         }
     }
 }

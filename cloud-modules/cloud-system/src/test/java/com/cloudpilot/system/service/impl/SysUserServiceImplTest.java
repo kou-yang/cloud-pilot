@@ -1,10 +1,12 @@
 package com.cloudpilot.system.service.impl;
 
 import com.cloudpilot.api.system.dto.UserAuthDTO;
+import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.security.context.UserHolder;
 import com.cloudpilot.common.security.model.LoginUser;
 import com.cloudpilot.system.entity.SysUser;
 import com.cloudpilot.system.mapper.SysUserMapper;
+import com.cloudpilot.system.model.dto.UserUpdateDTO;
 import com.cloudpilot.system.model.vo.UserInfoVO;
 import com.cloudpilot.system.service.SysUserRoleService;
 import com.cloudpilot.system.session.LoginUserSessionService;
@@ -17,6 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -87,5 +90,54 @@ class SysUserServiceImplTest {
         assertThat(info.getRoles()).containsExactly("admin");
         assertThat(info.getPermissions()).containsExactly("user:save");
         verifyNoInteractions(userMapper);
+    }
+
+    @Test
+    void shouldRejectDeletingBuiltInAdmin() {
+        SysUserServiceImpl service = newService();
+
+        assertThatThrownBy(() -> service.remove("1"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("内置管理员");
+    }
+
+    @Test
+    void shouldRejectDeletingCurrentUser() {
+        UserHolder.set(LoginUser.builder().userId("2").build());
+        SysUserServiceImpl service = newService();
+
+        assertThatThrownBy(() -> service.remove("2"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("当前登录用户");
+    }
+
+    @Test
+    void shouldRejectDisablingBuiltInAdmin() {
+        UserUpdateDTO dto = new UserUpdateDTO();
+        dto.setId("1");
+        dto.setStatus(false);
+        SysUserServiceImpl service = newService();
+
+        assertThatThrownBy(() -> service.update(dto))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("内置管理员");
+    }
+
+    @Test
+    void shouldRejectDisablingCurrentUser() {
+        UserHolder.set(LoginUser.builder().userId("2").build());
+        UserUpdateDTO dto = new UserUpdateDTO();
+        dto.setId("2");
+        dto.setStatus(false);
+        SysUserServiceImpl service = newService();
+
+        assertThatThrownBy(() -> service.update(dto))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("当前登录用户");
+    }
+
+    private SysUserServiceImpl newService() {
+        return new SysUserServiceImpl(mock(SysUserRoleService.class), mock(PasswordEncoder.class),
+                mock(UserAuthAssembler.class), mock(LoginUserSessionService.class));
     }
 }

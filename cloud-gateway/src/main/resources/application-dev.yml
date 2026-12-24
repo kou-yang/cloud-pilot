@@ -77,3 +77,13 @@ knife4j:
       - name: cloud-system
         url: /api/admin/v3/api-docs
         context-path: /api
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:cloud-pilot-default-jwt-secret-please-change-in-production}
+    issuer: cloud-pilot
+    access-token-ttl: 30m
+    refresh-token-ttl: 7d
+
+internal:
+  secret: ${INTERNAL_SECRET:cloudpilot-internal-secret-change-me}

@@ -116,11 +116,13 @@ docker compose up -d --build
 | `MYSQL_USERNAME` / `MYSQL_PASSWORD` | `root` / `root` | MySQL 账号 |
 | `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` | Redis 地址 |
 | `REDIS_PASSWORD` / `REDIS_DATABASE` | 空 / `0` | Redis 密码与库 |
+| `JWT_SECRET` | `cloud-pilot-default-jwt-secret-please-change-in-production` | JWT 签名密钥，对应 `security.jwt.secret` |
+| `INTERNAL_SECRET` | `cloudpilot-internal-secret-change-me` | 服务间内部调用凭证，对应 `internal.secret` |
 
 ## 配置热刷新
 
 - 各服务本地 `application.yml` 已开启 `spring.cloud.nacos.config.refresh-enabled: true`，Nacos 中修改配置并发布后自动刷新，无需重启。
-- `@ConfigurationProperties` 配置类（`jwt.*`、`internal.*`、`security.permit-urls`、`gateway.auth.whitelist`、`global-response-switch.enabled` 等）在配置刷新时会自动重新绑定，直接读取最新值。
+- `@ConfigurationProperties` 配置类（`security.jwt.*`、`internal.*`、`security.permit-urls`、`gateway.auth.whitelist`、`global-response-switch.enabled` 等）在配置刷新时会自动重新绑定，直接读取最新值。
 - 通过 `@Value` 注入配置的 Bean 不会自动刷新，需要在类或 `@Bean` 方法上加 `@RefreshScope`，配置变更后该 Bean 会被重建并重新注入最新值，例如：
   ```java
   @RefreshScope
@@ -149,7 +151,7 @@ docker compose up -d --build
 ## 认证与鉴权
 
 - 登录签发 accessToken / refreshToken（JWT + Redis 会话），支持多设备会话与刷新轮换；用户信息、角色与权限在登录时写入 Redis 会话，请求期间（当前用户信息、`@PreAuth`、DataScope 数据权限）均从 Redis 读取，不查库。
-- 角色、权限、用户信息发生变更（分配角色/权限、角色或权限增删改、用户信息修改或删除）时，自动同步更新相关用户 Redis 会话中的角色、权限与用户信息，保留原会话过期时间；用户删除时清理其全部会话。
+- 角色、权限、用户信息发生变更（分配角色/权限、角色或权限增删改、用户信息修改或删除）时，自动同步更新相关用户 Redis 会话中的角色、权限与用户信息，保留原会话过期时间；用户删除或禁用时清理其全部会话；内置管理员与当前登录用户不允许删除或禁用。
 - 网关统一完成 JWT 验签与 Redis 会话校验（已注销/被顶掉的 token 在网关直接返回 401），通过后注入 `X-User-Id`、`X-Device-Fingerprint`、`X-Internal-Token` 与 `X-Trace-Id`，并清理外部传入的同名请求头。
 - 下游服务拦截器识别可信网关请求头后直接按用户标识从 Redis 加载登录信息，不再重复验签与校验会话；直连服务（无网关请求头）时回退为校验 `Authorization` 令牌。接口使用 `@PreAuth("hasPermission('user:save')")` 校验权限码。
 - 服务间内部接口：在 Controller 方法（或类）上标注 `@Inner`，该接口跳过用户登录鉴权，改为校验服务间调用凭证（`X-Internal-Token` + `X-Internal-Request`，由 Feign 拦截器自动附加）；网关会剥离外部请求的这两个请求头，防止外部经网关伪造内部调用。内部接口不加载用户上下文（`UserHolder` 为空）。

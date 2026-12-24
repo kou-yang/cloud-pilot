@@ -77,3 +77,13 @@ gateway:
       - /api/auth/refresh
       - /actuator/**
       - /error
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:cloud-pilot-default-jwt-secret-please-change-in-production}
+    issuer: cloud-pilot
+    access-token-ttl: 30m
+    refresh-token-ttl: 7d
+
+internal:
+  secret: ${INTERNAL_SECRET:cloudpilot-internal-secret-change-me}

@@ -80,4 +80,20 @@ class LoginUserSessionServiceTest {
         verify(redisService).delete("cloudpilot:auth:refresh:1:d1");
         verify(redisService).delete("cloudpilot:auth:login:1:d1");
     }
+
+    @Test
+    void shouldDeleteAllSessionKeysWhenUserDisabled() {
+        SysUser user = SysUser.builder().id("1").account("admin").status(false).build();
+        when(userMapper.selectById("1")).thenReturn(user);
+        when(redisService.scan("cloudpilot:auth:access:1:*", 100)).thenReturn(List.of("cloudpilot:auth:access:1:d1"));
+        when(redisService.scan("cloudpilot:auth:refresh:1:*", 100)).thenReturn(List.of("cloudpilot:auth:refresh:1:d1"));
+        when(redisService.scan("cloudpilot:auth:login:1:*", 100)).thenReturn(List.of("cloudpilot:auth:login:1:d1"));
+
+        service.refreshByUserIds(List.of("1"));
+
+        verify(redisService).delete("cloudpilot:auth:access:1:d1");
+        verify(redisService).delete("cloudpilot:auth:refresh:1:d1");
+        verify(redisService).delete("cloudpilot:auth:login:1:d1");
+        verifyNoInteractions(authAssembler);
+    }
 }

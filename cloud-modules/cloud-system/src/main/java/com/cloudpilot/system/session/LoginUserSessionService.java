@@ -76,8 +76,8 @@ public class LoginUserSessionService {
 
     private void refreshUserSessions(String userId) {
         SysUser user = userMapper.selectById(userId);
-        if (user == null) {
-            // 用户已删除，清理其全部会话
+        if (user == null || Boolean.FALSE.equals(user.getStatus())) {
+            // 用户已删除或已禁用，清理其全部会话
             SESSION_KEY_PREFIXES.forEach(prefix ->
                     redisService.scan(prefix + userId + ":*", 100).forEach(redisService::delete));
             return;
