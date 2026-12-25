@@ -68,7 +68,8 @@ public class CloudWebAutoConfiguration {
     @ConditionalOnMissingBean(name = "traceIdFilterRegistration")
     public FilterRegistrationBean<TraceIdFilter> traceIdFilterRegistration() {
         FilterRegistrationBean<TraceIdFilter> registration = new FilterRegistrationBean<>(new TraceIdFilter());
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        // 需在 Micrometer Tracing 的 ServerHttpObservationFilter（HIGHEST_PRECEDENCE + 1）之后执行，确保 MDC 已有 traceId
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
         registration.addUrlPatterns("/*");
         return registration;
     }

@@ -16,6 +16,7 @@
 | Knife4j / springdoc | 5.0.0 / 2.10.2 |
 | java-jwt | 4.4.0 |
 | Hutool | 5.8.39 |
+| Micrometer Tracing / OpenTelemetry | 1.5.12 / 1.49.0（OTLP 导出到 Tempo） |
 
 ## 模块说明
 
@@ -24,15 +25,15 @@ cloud-pilot
 ├── cloud-dependencies        -- 全局依赖版本管理与 Maven profile（dev/prod）
 ├── cloud-common              -- 公共模块（自动装配）
 │   ├── cloud-common-base     -- 统一返回、异常、JWT、通用工具类（树/集合/日期/脱敏/字典等）、用户上下文接口
-│   ├── cloud-common-web      -- 全局异常、统一响应、请求日志、traceId、OpenAPI、IP 工具
+│   ├── cloud-common-web      -- 全局异常、统一响应、请求日志、traceId 响应头回写、OpenAPI、IP 工具
 │   ├── cloud-common-data     -- MyBatis-Plus、Druid、分页模型、基础 Service、数据权限（@DataScope）
 │   ├── cloud-common-redis    -- Redis 封装、Redisson 锁、限流、幂等
 │   ├── cloud-common-security -- 登录校验拦截器、@PreAuth 权限校验、TokenService
-│   ├── cloud-common-feign    -- Feign 自动配置，透传 Authorization/traceId/内部凭证
+│   ├── cloud-common-feign    -- Feign 自动配置，透传 Authorization/内部凭证（traceId 由 feign-micrometer 自动透传）
 │   └── cloud-common-log      -- @SysLog 操作日志切面、异步上报（Feign 到 cloud-system）
 ├── cloud-api
 │   └── cloud-system-api      -- 系统服务对外 DTO 与 Feign 接口
-├── cloud-gateway             -- 网关服务 [9999]：路由、JWT 验签与会话校验、限流、CORS、traceId、Knife4j 聚合
+├── cloud-gateway             -- 网关服务 [9999]：路由、JWT 验签与会话校验、限流、CORS、traceId 响应头回写、Knife4j 聚合
 ├── cloud-auth                -- 认证服务 [8100]：登录、刷新令牌、登出、当前用户信息
 ├── cloud-modules
 │   └── cloud-system          -- 系统服务 [8200]：用户、角色、权限、日志管理
@@ -118,6 +119,7 @@ docker compose up -d --build
 | `REDIS_PASSWORD` / `REDIS_DATABASE` | 空 / `0` | Redis 密码与库 |
 | `JWT_SECRET` | `cloud-pilot-default-jwt-secret-please-change-in-production` | JWT 签名密钥，对应 `security.jwt.secret` |
 | `INTERNAL_SECRET` | `cloudpilot-internal-secret-change-me` | 服务间内部调用凭证，对应 `internal.secret` |
+| `OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | OpenTelemetry OTLP 上报地址，对应 `management.otlp.tracing.endpoint` |
 
 ## 配置热刷新
 
@@ -134,15 +136,21 @@ docker compose up -d --build
   ```
 - 数据源、Redis、端口等启动期配置不支持热刷新，变更后重启服务即可。
 
-## 日志
+## 日志与链路追踪
 
-- **运行日志**：各服务统一通过 `cloud-common-base` 的 `logback-spring.xml` 公共片段输出控制台与按天滚动的文件日志 `logs/{服务名}.log`（保留 180 天，带 `traceId`），不写业务库。各服务只需保留一个引用公共片段的 `logback-spring.xml`。
-- **日志集中查询（Loki + Promtail + Grafana）**：`docker compose up -d loki promtail grafana` 即可启动日志中心，Promtail 采集宿主机 `logs/*.log`（本地 IDE 运行的服务同样会被采集，容器内服务通过 `./logs:/app/logs` 挂载共用该目录），自动打上 `job=cloud-pilot`、`service={服务名}` 标签并合并异常堆栈多行日志。
-  - 打开 Grafana `http://localhost:3000`（`admin` / `admin`）→ Explore → 选择 Loki 数据源；
+- **链路追踪（Micrometer Tracing + OpenTelemetry）**：各服务通过 Spring Boot 自动装配接入 Micrometer Tracing（OTel 桥接），无需手写 traceId 生成/透传代码。
+  - traceId、spanId 由 Micrometer Tracing 自动写入 MDC，日志格式通过 `%X{traceId:-}`、`%X{spanId:-}` 输出，可按 spanId 定位具体某一跳的日志；控制台日志使用 `%clr` 着色（traceId 青色、spanId 品红色，dev 通过 `spring.output.ansi.enabled=always` 强制开启 ANSI，便于 IDEA 控制台区分），文件日志保持纯文本；异步线程池（如操作日志上报 `sysLogExecutor`）通过 `ContextPropagatingTaskDecorator` 传播上下文；
+  - 网关与下游服务、服务间 Feign 调用统一使用 W3C `traceparent` 请求头自动透传，网关自动开启 `spring.reactor.context-propagation=auto` 保证响应式链路上下文；
+  - 响应头 `X-Trace-Id` 仅用于对外回显当前链路 traceId（便于前端/排查），网关会清理外部伪造传入的 `X-Trace-Id` 等请求头；
+  - 默认全采样（`management.tracing.sampling.probability: 1.0`），生产环境可按流量调低（如 `0.1`）；链路数据通过 OTLP 上报到 `OTLP_ENDPOINT`（默认 `http://localhost:4318/v1/traces`，Docker Compose 中为 `http://tempo:4318/v1/traces`）。
+- **运行日志**：各服务统一通过 `cloud-common-base` 的 `logback-spring.xml` 公共片段输出控制台与按天滚动的文件日志 `logs/{服务名}.log`（保留 180 天，带 `traceId`、`spanId`），不写业务库。各服务只需保留一个引用公共片段的 `logback-spring.xml`。
+- **日志与链路集中查询（Loki + Promtail + Tempo + Grafana）**：`docker compose up -d loki promtail tempo grafana` 即可启动可观测中心，Promtail 采集宿主机 `logs/*.log`（本地 IDE 运行的服务同样会被采集，容器内服务通过 `./logs:/app/logs` 挂载共用该目录），自动打上 `job=cloud-pilot`、`service={服务名}` 标签并合并异常堆栈多行日志。
+  - 打开 Grafana `http://localhost:3000`（`admin` / `admin`）→ Explore → 选择 Loki 或 Tempo 数据源；
   - 查看某个服务日志：`{service="cloud-auth"}`；
-  - 按一次请求的 traceId 跨服务串联查询（traceId 取自响应头 `X-Trace-Id`）：`{service=~".+"} |= "<traceId>"`；
+  - 按一次请求的 traceId 跨服务串联日志查询（traceId 取自响应头 `X-Trace-Id`）：`{service=~".+"} |= "<traceId>"`；
+  - 日志中的 `[traceId]` 会自动识别为 TraceID 链接，点击可跳转到 Tempo 查看完整调用链瀑布图；Tempo 中也可按 `service.name` 跳回 Loki 对应时间段日志；
   - 只看错误日志：`{service=~".+"} |= "ERROR"`。
-  - 本地不启动 Loki 时，也可用 `grep <traceId> logs/*.log` 快速串联各服务日志。
+  - 本地不启动 Loki/Tempo 时，也可用 `grep <traceId> logs/*.log` 快速串联各服务日志。
 - **操作日志**：在 Controller 方法上标注 `@SysLog(module = "认证", operation = "登录")`，`cloud-common-log` 的切面会自动采集用户、服务名、请求方式/地址、脱敏后的请求参数、耗时、异常、`traceId`、IP，并异步上报：
   - 业务服务引入 `cloud-common-log` 依赖并配置 `@EnableFeignClients(basePackages = "com.cloudpilot.api")` 即可，默认通过 `cloud-system-api` 中的 `SystemLogApi`（Feign）上报到 `cloud-system` 的内部接口 `POST /admin/log/report`（`@Inner`），无需数据源；
   - `cloud-system` 提供 `LocalSysLogReporter` 直接写入 `sys_log` 表（覆盖默认远程上报实现），并保留分页/游标查询、删除、每天 01:00 清理 7 天前日志；
@@ -152,7 +160,7 @@ docker compose up -d --build
 
 - 登录签发 accessToken / refreshToken（JWT + Redis 会话），支持多设备会话与刷新轮换；用户信息、角色与权限在登录时写入 Redis 会话，请求期间（当前用户信息、`@PreAuth`、DataScope 数据权限）均从 Redis 读取，不查库。
 - 角色、权限、用户信息发生变更（分配角色/权限、角色或权限增删改、用户信息修改或删除）时，自动同步更新相关用户 Redis 会话中的角色、权限与用户信息，保留原会话过期时间；用户删除或禁用时清理其全部会话；内置管理员与当前登录用户不允许删除或禁用。
-- 网关统一完成 JWT 验签与 Redis 会话校验（已注销/被顶掉的 token 在网关直接返回 401），通过后注入 `X-User-Id`、`X-Device-Fingerprint`、`X-Internal-Token` 与 `X-Trace-Id`，并清理外部传入的同名请求头。
+- 网关统一完成 JWT 验签与 Redis 会话校验（已注销/被顶掉的 token 在网关直接返回 401），通过后注入 `X-User-Id`、`X-Device-Fingerprint`、`X-Internal-Token`，并清理外部传入的同名请求头与 `X-Trace-Id`（traceId 由 Micrometer Tracing 生成并通过 W3C `traceparent` 透传）。
 - 下游服务拦截器识别可信网关请求头后直接按用户标识从 Redis 加载登录信息，不再重复验签与校验会话；直连服务（无网关请求头）时回退为校验 `Authorization` 令牌。接口使用 `@PreAuth("hasPermission('user:save')")` 校验权限码。
 - 服务间内部接口：在 Controller 方法（或类）上标注 `@Inner`，该接口跳过用户登录鉴权，改为校验服务间调用凭证（`X-Internal-Token` + `X-Internal-Request`，由 Feign 拦截器自动附加）；网关会剥离外部请求的这两个请求头，防止外部经网关伪造内部调用。内部接口不加载用户上下文（`UserHolder` 为空）。
 - 网关路由通过 `RequestRateLimiter` + Redis 令牌桶按客户端 IP 限流（默认 10 次/秒、突发 20）；登录接口另有 `@RateLimiter` 按 IP 限流（60 秒 10 次）。

@@ -2,6 +2,11 @@ package com.cloudpilot.gateway.filter;
 
 import com.cloudpilot.common.base.constant.HeaderConstants;
 import com.cloudpilot.common.base.constant.TraceConstants;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.handler.TracingObservationHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -21,7 +26,8 @@ class TraceIdGlobalFilterTest {
     private final TraceIdGlobalFilter filter = new TraceIdGlobalFilter();
 
     @Test
-    void shouldGenerateTraceIdAndRemoveInternalHeaders() {
+    void shouldRemoveForgedHeadersAndEchoCurrentTraceId() {
+        Observation observation = mockObservation("0123456789abcdef0123456789abcdef");
         AtomicReference<ServerWebExchange> captured = new AtomicReference<>();
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any())).thenAnswer(invocation -> {
@@ -32,33 +38,45 @@ class TraceIdGlobalFilterTest {
                 .header(HeaderConstants.INTERNAL_REQUEST, "true")
                 .header(HeaderConstants.INTERNAL_TOKEN, "fake-secret")
                 .header(HeaderConstants.USER_ID, "999")
-                .header(HeaderConstants.DEVICE_FINGERPRINT, "fake-device").build());
+                .header(HeaderConstants.DEVICE_FINGERPRINT, "fake-device")
+                .header(TraceConstants.TRACE_ID_HEADER, "forged-trace-id").build());
 
-        filter.filter(exchange, chain).block();
+        filter.filter(exchange, chain)
+                .contextWrite(context -> context.put(ObservationThreadLocalAccessor.KEY, observation))
+                .block();
 
         ServerWebExchange mutated = captured.get();
-        String traceId = mutated.getRequest().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER);
-        assertThat(traceId).isNotBlank();
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.INTERNAL_REQUEST)).isNull();
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.INTERNAL_TOKEN)).isNull();
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.USER_ID)).isNull();
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.DEVICE_FINGERPRINT)).isNull();
-        assertThat(exchange.getResponse().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER)).isEqualTo(traceId);
+        assertThat(mutated.getRequest().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER)).isNull();
+        assertThat(exchange.getResponse().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER))
+                .isEqualTo("0123456789abcdef0123456789abcdef");
     }
 
     @Test
-    void shouldKeepIncomingTraceId() {
-        AtomicReference<ServerWebExchange> captured = new AtomicReference<>();
+    void shouldSkipTraceIdHeaderWhenObservationMissing() {
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
-        when(chain.filter(any())).thenAnswer(invocation -> {
-            captured.set(invocation.getArgument(0));
-            return Mono.empty();
-        });
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/test")
-                .header(TraceConstants.TRACE_ID_HEADER, "trace-1").build());
+        when(chain.filter(any())).thenReturn(Mono.empty());
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/test").build());
 
         filter.filter(exchange, chain).block();
 
-        assertThat(captured.get().getRequest().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER)).isEqualTo("trace-1");
+        assertThat(exchange.getResponse().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER)).isNull();
+    }
+
+    private Observation mockObservation(String traceId) {
+        Observation observation = mock(Observation.class);
+        Observation.Context observationContext = mock(Observation.Context.class);
+        TracingObservationHandler.TracingContext tracingContext = mock(TracingObservationHandler.TracingContext.class);
+        Span span = mock(Span.class);
+        TraceContext traceContext = mock(TraceContext.class);
+        when(observation.getContext()).thenReturn(observationContext);
+        when(observationContext.get(TracingObservationHandler.TracingContext.class)).thenReturn(tracingContext);
+        when(tracingContext.getSpan()).thenReturn(span);
+        when(span.context()).thenReturn(traceContext);
+        when(traceContext.traceId()).thenReturn(traceId);
+        return observation;
     }
 }

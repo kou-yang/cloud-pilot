@@ -7,6 +7,10 @@ spring:
     import:
       - optional:nacos:application-dev.yml
       - optional:nacos:${spring.application.name}-dev.yml
+  output:
+    ansi:
+      # dev 强制开启 ANSI 颜色，保证 IDEA 控制台与终端都能区分 traceId/spanId
+      enabled: always
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -20,10 +24,17 @@ management:
     web:
       exposure:
         include: health
+  tracing:
+    sampling:
+      # 日志关联场景全采样，生产环境可按流量调低（如 0.1）
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
 
 logging:
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-}] %logger{36} - %msg%n"
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%clr(%X{traceId:-}){cyan}] [%clr(%X{spanId:-}){magenta}] %logger{36} - %msg%n"
 
 knife4j:
   enable: true

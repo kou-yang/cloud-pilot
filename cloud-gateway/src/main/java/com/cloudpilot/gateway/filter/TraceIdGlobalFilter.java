@@ -2,8 +2,9 @@ package com.cloudpilot.gateway.filter;
 
 import com.cloudpilot.common.base.constant.HeaderConstants;
 import com.cloudpilot.common.base.constant.TraceConstants;
-import lombok.RequiredArgsConstructor;
-import org.apache.commons.lang3.StringUtils;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
+import io.micrometer.tracing.handler.TracingObservationHandler;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -11,23 +12,16 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-
-import java.util.UUID;
+import reactor.util.context.ContextView;
 
 /**
- * traceId 注入过滤器，同时清理外部传入的内部调用请求头
+ * 请求头清理与 traceId 响应头回写过滤器：清理外部传入的内部调用与身份请求头，回写当前链路 traceId
  */
 @Component
-@RequiredArgsConstructor
 public class TraceIdGlobalFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String traceId = exchange.getRequest().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER);
-        if (StringUtils.isBlank(traceId)) {
-            traceId = UUID.randomUUID().toString().replace("-", "");
-        }
-        String finalTraceId = traceId;
         ServerHttpRequest request = exchange.getRequest().mutate()
                 .headers(headers -> {
                     headers.remove(HeaderConstants.INTERNAL_REQUEST);
@@ -35,11 +29,30 @@ public class TraceIdGlobalFilter implements GlobalFilter, Ordered {
                     // 清理外部传入的用户标识头，防止伪造身份
                     headers.remove(HeaderConstants.USER_ID);
                     headers.remove(HeaderConstants.DEVICE_FINGERPRINT);
-                    headers.set(TraceConstants.TRACE_ID_HEADER, finalTraceId);
+                    headers.remove(TraceConstants.TRACE_ID_HEADER);
                 })
                 .build();
-        exchange.getResponse().getHeaders().set(TraceConstants.TRACE_ID_HEADER, finalTraceId);
-        return chain.filter(exchange.mutate().request(request).build());
+        ServerWebExchange mutated = exchange.mutate().request(request).build();
+        return Mono.deferContextual(contextView -> {
+            String traceId = resolveTraceId(contextView);
+            if (traceId != null) {
+                mutated.getResponse().getHeaders().set(TraceConstants.TRACE_ID_HEADER, traceId);
+            }
+            return chain.filter(mutated);
+        });
+    }
+
+    private String resolveTraceId(ContextView contextView) {
+        Observation observation = contextView.getOrDefault(ObservationThreadLocalAccessor.KEY, null);
+        if (observation == null) {
+            return null;
+        }
+        TracingObservationHandler.TracingContext tracingContext =
+                observation.getContext().get(TracingObservationHandler.TracingContext.class);
+        if (tracingContext == null || tracingContext.getSpan() == null) {
+            return null;
+        }
+        return tracingContext.getSpan().context().traceId();
     }
 
     @Override

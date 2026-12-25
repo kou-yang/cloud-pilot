@@ -13,6 +13,7 @@ import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilde
 import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.core.Ordered;
 
 import java.time.LocalDateTime;
 
@@ -34,8 +35,11 @@ class CloudWebAutoConfigurationTest {
             assertThat(context.getBean("cloudJacksonCustomizer", Jackson2ObjectMapperBuilderCustomizer.class))
                     .isNotNull();
             assertThat(context).hasBean("traceIdFilterRegistration");
-            assertThat(context.getBean("traceIdFilterRegistration", FilterRegistrationBean.class).getFilter())
-                    .isInstanceOf(TraceIdFilter.class);
+            FilterRegistrationBean<?> registration =
+                    context.getBean("traceIdFilterRegistration", FilterRegistrationBean.class);
+            assertThat(registration.getFilter()).isInstanceOf(TraceIdFilter.class);
+            // 必须在 Micrometer Tracing 的 ServerHttpObservationFilter（HIGHEST_PRECEDENCE + 1）之后执行
+            assertThat(registration.getOrder()).isEqualTo(Ordered.HIGHEST_PRECEDENCE + 2);
         });
     }
 

@@ -1,10 +1,12 @@
 <included>
-    <!-- 控制台日志格式 -->
+    <!-- 控制台颜色转换：%clr(x){cyan} 等，ANSI 关闭时自动退化为纯文本 -->
+    <conversionRule conversionWord="clr" class="org.springframework.boot.logging.logback.ColorConverter"/>
+    <!-- 控制台日志格式：traceId 青色、spanId 品红色，便于区分 -->
     <property name="CONSOLE_LOG_PATTERN"
-              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-}] %logger{36} - %msg%n"/>
-    <!-- 文件日志格式 -->
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%clr(%X{traceId:-}){cyan}] [%clr(%X{spanId:-}){magenta}] %logger{36} - %msg%n"/>
+    <!-- 文件日志格式：保持纯文本，避免 ANSI 转义符污染日志文件 -->
     <property name="FILE_LOG_PATTERN"
-              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %msg%n"/>
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] [%X{spanId:-}] %-5level %logger{36} - %msg%n"/>
 
     <!-- 控制台输出 -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">

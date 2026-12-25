@@ -7,6 +7,9 @@ spring:
     import:
       - optional:nacos:application-prod.yml
       - optional:nacos:${spring.application.name}-prod.yml
+  reactor:
+    # 开启 Reactor 自动上下文传播，保证网关响应式链路日志与过滤器可读取 traceId
+    context-propagation: auto
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -65,6 +68,12 @@ management:
     web:
       exposure:
         include: health
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
 
 knife4j:
   gateway:
