@@ -3,9 +3,11 @@ package com.cloudpilot.auth.service.impl;
 import com.cloudpilot.api.system.dto.UserAuthDTO;
 import com.cloudpilot.api.system.feign.SystemUserApi;
 import com.cloudpilot.auth.model.dto.LoginDTO;
+import com.cloudpilot.common.base.constant.AuthRedisKeys;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
 import com.cloudpilot.common.base.result.ResultUtils;
+import com.cloudpilot.common.security.config.SecurityProperties;
 import com.cloudpilot.common.security.context.UserHolder;
 import com.cloudpilot.common.security.model.LoginUser;
 import com.cloudpilot.common.security.model.TokenPair;
@@ -14,6 +16,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Set;
@@ -28,11 +32,17 @@ class AuthServiceImplTest {
     private final SystemUserApi systemUserApi = mock(SystemUserApi.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final TokenService tokenService = mock(TokenService.class);
+    private final StringRedisTemplate stringRedisTemplate = mock(StringRedisTemplate.class);
+    @SuppressWarnings("unchecked")
+    private final ValueOperations<String, String> valueOperations = mock(ValueOperations.class);
+    private final SecurityProperties securityProperties = new SecurityProperties();
     private AuthServiceImpl authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthServiceImpl(systemUserApi, passwordEncoder, tokenService);
+        when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
+        authService = new AuthServiceImpl(systemUserApi, passwordEncoder, tokenService,
+                stringRedisTemplate, securityProperties);
     }
 
     @AfterEach
@@ -67,6 +77,51 @@ class AuthServiceImplTest {
         assertThat(captor.getValue().getPhone()).isEqualTo("13800138000");
         assertThat(captor.getValue().getRoles()).containsExactly("admin");
         assertThat(captor.getValue().getPermissions()).containsExactly("user:save");
+        verify(stringRedisTemplate).delete(AuthRedisKeys.loginFail("admin"));
+        verify(stringRedisTemplate).delete(AuthRedisKeys.loginLock("admin"));
+    }
+
+    @Test
+    void shouldRejectLoginWhenAccountLocked() {
+        when(stringRedisTemplate.hasKey(AuthRedisKeys.loginLock("admin"))).thenReturn(true);
+
+        BusinessException ex = catchThrowableOfType(
+                () -> authService.login(loginDTO("admin", "123")), BusinessException.class);
+
+        assertThat(ex).isNotNull();
+        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.LOGIN_LOCKED_ERROR.getCode());
+        verifyNoInteractions(systemUserApi, passwordEncoder, tokenService);
+    }
+
+    @Test
+    void shouldSetExpireOnFirstLoginFailure() {
+        when(systemUserApi.getByAccount("admin")).thenReturn(ResultUtils.success(activeAdmin()));
+        when(passwordEncoder.matches("bad", "encoded")).thenReturn(false);
+        when(valueOperations.increment(AuthRedisKeys.loginFail("admin"))).thenReturn(1L);
+
+        BusinessException ex = catchThrowableOfType(
+                () -> authService.login(loginDTO("admin", "bad")), BusinessException.class);
+
+        assertThat(ex).isNotNull();
+        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.PASSWORD_ERROR.getCode());
+        verify(stringRedisTemplate).expire(AuthRedisKeys.loginFail("admin"), securityProperties.getLoginFailWindow());
+        verify(valueOperations, never()).set(eq(AuthRedisKeys.loginLock("admin")), any(), any());
+    }
+
+    @Test
+    void shouldLockAccountWhenMaxLoginFailuresReached() {
+        when(systemUserApi.getByAccount("admin")).thenReturn(ResultUtils.success(activeAdmin()));
+        when(passwordEncoder.matches("bad", "encoded")).thenReturn(false);
+        when(valueOperations.increment(AuthRedisKeys.loginFail("admin"))).thenReturn(5L);
+
+        BusinessException ex = catchThrowableOfType(
+                () -> authService.login(loginDTO("admin", "bad")), BusinessException.class);
+
+        assertThat(ex).isNotNull();
+        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.LOGIN_LOCKED_ERROR.getCode());
+        verify(valueOperations).set(AuthRedisKeys.loginLock("admin"), "1",
+                securityProperties.getLoginLockDuration());
+        verify(stringRedisTemplate).delete(AuthRedisKeys.loginFail("admin"));
     }
 
     @Test
@@ -133,6 +188,15 @@ class AuthServiceImplTest {
         authService.logout();
 
         verify(tokenService).logout("1", "device-1");
+    }
+
+    @Test
+    void shouldLogoutAllDevices() {
+        UserHolder.set(LoginUser.builder().userId("1").deviceFingerprint("device-1").build());
+
+        authService.logoutAll();
+
+        verify(tokenService).logoutAll("1");
     }
 
     private UserAuthDTO activeAdmin() {

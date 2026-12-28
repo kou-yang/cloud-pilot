@@ -166,6 +166,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         if (!this.updateById(update)) {
             throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
         }
+        // 密码修改后强制下线所有设备，并清理登录失败锁定状态
+        sessionService.removeAllSessions(user.getId());
+        sessionService.clearLoginFailures(user.getAccount());
     }
 
     @Override
@@ -180,6 +183,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         if (!this.updateById(update)) {
             throw new BusinessException(CommonErrorEnum.UPDATE_ERROR);
         }
+        // 重置密码后强制下线所有设备，并清理登录失败锁定状态
+        sessionService.removeAllSessions(user.getId());
+        sessionService.clearLoginFailures(user.getAccount());
     }
 
     private void checkNotBuiltInAdmin(String id, String action) {

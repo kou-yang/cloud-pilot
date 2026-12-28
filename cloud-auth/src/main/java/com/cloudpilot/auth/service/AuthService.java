@@ -25,6 +25,11 @@ public interface AuthService {
     void logout();
 
     /**
+     * 注销当前用户全部设备的登录状态
+     */
+    void logoutAll();
+
+    /**
      * 查询当前登录用户信息
      */
     AuthUserInfoVO getCurrentUserInfo();

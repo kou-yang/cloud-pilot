@@ -48,6 +48,14 @@ public class AuthController {
         return ResultUtils.success();
     }
 
+    @Operation(summary = "退出全部设备")
+    @SysLog(module = "认证", operation = "退出全部设备")
+    @PostMapping("/logoutAll")
+    public Result<Void> logoutAll() {
+        authService.logoutAll();
+        return ResultUtils.success();
+    }
+
     @Operation(summary = "当前登录用户信息")
     @GetMapping("/info")
     public Result<AuthUserInfoVO> getCurrentUserInfo() {

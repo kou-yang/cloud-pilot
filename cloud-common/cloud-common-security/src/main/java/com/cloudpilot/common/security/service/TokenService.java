@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -96,6 +97,8 @@ public class TokenService {
             throw new BusinessException(CommonErrorEnum.NOT_LOGIN_ERROR);
         }
         if (!StringUtils.equals(refreshToken, storedRefreshToken)) {
+            // 旧 refreshToken 被重放，判定为令牌重用，吊销该设备会话
+            logout(userId, deviceFingerprint);
             throw new BusinessException(CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
         }
         LoginUser loginUser = loadLoginUser(userId, deviceFingerprint);
@@ -116,6 +119,19 @@ public class TokenService {
         stringRedisTemplate.delete(AuthRedisKeys.accessToken(userId, deviceFingerprint));
         stringRedisTemplate.delete(AuthRedisKeys.refreshToken(userId, deviceFingerprint));
         redisService.delete(AuthRedisKeys.loginUser(userId, deviceFingerprint));
+    }
+
+    /**
+     * 注销用户全部设备的登录状态
+     */
+    public void logoutAll(String userId) {
+        if (StringUtils.isBlank(userId)) {
+            return;
+        }
+        List<String> prefixes = List.of(AuthRedisKeys.ACCESS_TOKEN_PREFIX,
+                AuthRedisKeys.REFRESH_TOKEN_PREFIX, AuthRedisKeys.LOGIN_USER_PREFIX);
+        prefixes.forEach(prefix ->
+                redisService.scan(prefix + userId + ":*", 100).forEach(redisService::delete));
     }
 
     private TokenPair createToken(LoginUser loginUser, String deviceFingerprint) {

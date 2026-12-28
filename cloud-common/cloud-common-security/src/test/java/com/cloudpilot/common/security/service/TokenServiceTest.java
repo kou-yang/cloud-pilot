@@ -15,6 +15,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -134,6 +135,40 @@ class TokenServiceTest {
                 jwtProperties.getAccessTokenTtl());
         verify(valueOperations).set("cloudpilot:auth:refresh:1:" + deviceFingerprint, refreshed.refreshToken(),
                 jwtProperties.getRefreshTokenTtl());
+    }
+
+    @Test
+    void shouldRevokeSessionWhenRefreshTokenReused() {
+        TokenPair pair = tokenService.createToken(loginUser);
+        String deviceFingerprint = jwtUtils.getDeviceFingerprint(jwtUtils.verifyAccessToken(pair.accessToken()));
+        when(valueOperations.get("cloudpilot:auth:refresh:1:" + deviceFingerprint))
+                .thenReturn("rotated-refresh-token");
+
+        BusinessException ex = catchThrowableOfType(
+                () -> tokenService.refresh(pair.refreshToken()), BusinessException.class);
+
+        assertThat(ex).isNotNull();
+        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.UN_KNOWN_SESSION_ERROR.getCode());
+        verify(stringRedisTemplate).delete("cloudpilot:auth:access:1:" + deviceFingerprint);
+        verify(stringRedisTemplate).delete("cloudpilot:auth:refresh:1:" + deviceFingerprint);
+        verify(redisService).delete("cloudpilot:auth:login:1:" + deviceFingerprint);
+    }
+
+    @Test
+    void shouldLogoutAllDevices() {
+        when(redisService.scan("cloudpilot:auth:access:1:*", 100))
+                .thenReturn(List.of("cloudpilot:auth:access:1:d1", "cloudpilot:auth:access:1:d2"));
+        when(redisService.scan("cloudpilot:auth:refresh:1:*", 100))
+                .thenReturn(List.of("cloudpilot:auth:refresh:1:d1"));
+        when(redisService.scan("cloudpilot:auth:login:1:*", 100))
+                .thenReturn(List.of("cloudpilot:auth:login:1:d1"));
+
+        tokenService.logoutAll("1");
+
+        verify(redisService).delete("cloudpilot:auth:access:1:d1");
+        verify(redisService).delete("cloudpilot:auth:access:1:d2");
+        verify(redisService).delete("cloudpilot:auth:refresh:1:d1");
+        verify(redisService).delete("cloudpilot:auth:login:1:d1");
     }
 
     @Test

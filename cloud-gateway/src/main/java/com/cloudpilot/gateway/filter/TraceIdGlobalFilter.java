@@ -36,7 +36,12 @@ public class TraceIdGlobalFilter implements GlobalFilter, Ordered {
         return Mono.deferContextual(contextView -> {
             String traceId = resolveTraceId(contextView);
             if (traceId != null) {
-                mutated.getResponse().getHeaders().set(TraceConstants.TRACE_ID_HEADER, traceId);
+                // 下游服务也会写入 X-Trace-Id，网关转发时会 addAll 追加响应头，
+                // 因此在响应提交前用 set 覆盖为单值，避免出现两个相同的 X-Trace-Id
+                mutated.getResponse().beforeCommit(() -> {
+                    mutated.getResponse().getHeaders().set(TraceConstants.TRACE_ID_HEADER, traceId);
+                    return Mono.empty();
+                });
             }
             return chain.filter(mutated);
         });

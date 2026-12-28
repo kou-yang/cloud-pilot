@@ -96,4 +96,25 @@ class LoginUserSessionServiceTest {
         verify(redisService).delete("cloudpilot:auth:login:1:d1");
         verifyNoInteractions(authAssembler);
     }
+
+    @Test
+    void shouldRemoveAllSessionsForUser() {
+        when(redisService.scan("cloudpilot:auth:access:1:*", 100)).thenReturn(List.of("cloudpilot:auth:access:1:d1"));
+        when(redisService.scan("cloudpilot:auth:refresh:1:*", 100)).thenReturn(List.of("cloudpilot:auth:refresh:1:d1"));
+        when(redisService.scan("cloudpilot:auth:login:1:*", 100)).thenReturn(List.of("cloudpilot:auth:login:1:d1"));
+
+        service.removeAllSessions("1");
+
+        verify(redisService).delete("cloudpilot:auth:access:1:d1");
+        verify(redisService).delete("cloudpilot:auth:refresh:1:d1");
+        verify(redisService).delete("cloudpilot:auth:login:1:d1");
+    }
+
+    @Test
+    void shouldClearLoginFailures() {
+        service.clearLoginFailures(" admin ");
+
+        verify(redisService).delete("cloudpilot:auth:login-fail:admin");
+        verify(redisService).delete("cloudpilot:auth:login-lock:admin");
+    }
 }

@@ -6,6 +6,8 @@ import com.cloudpilot.common.security.context.UserHolder;
 import com.cloudpilot.common.security.model.LoginUser;
 import com.cloudpilot.system.entity.SysUser;
 import com.cloudpilot.system.mapper.SysUserMapper;
+import com.cloudpilot.system.model.dto.UserChangePasswordDTO;
+import com.cloudpilot.system.model.dto.UserResetPasswordDTO;
 import com.cloudpilot.system.model.dto.UserUpdateDTO;
 import com.cloudpilot.system.model.vo.UserInfoVO;
 import com.cloudpilot.system.service.SysUserRoleService;
@@ -134,6 +136,54 @@ class SysUserServiceImplTest {
         assertThatThrownBy(() -> service.update(dto))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("当前登录用户");
+    }
+
+    @Test
+    void shouldForceOfflineAfterResetPassword() {
+        SysUserMapper userMapper = mock(SysUserMapper.class);
+        LoginUserSessionService sessionService = mock(LoginUserSessionService.class);
+        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        SysUser user = SysUser.builder().id("2").account("bob").build();
+        when(userMapper.selectById("2")).thenReturn(user);
+        when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
+        when(passwordEncoder.encode("new-pass")).thenReturn("encoded-new");
+        SysUserServiceImpl service = new SysUserServiceImpl(
+                mock(SysUserRoleService.class), passwordEncoder, mock(UserAuthAssembler.class), sessionService);
+        ReflectionTestUtils.setField(service, "baseMapper", userMapper);
+        UserResetPasswordDTO dto = new UserResetPasswordDTO();
+        dto.setUserId("2");
+        dto.setNewPassword("new-pass");
+
+        service.resetPassword(dto);
+
+        verify(userMapper).updateById(any(SysUser.class));
+        verify(sessionService).removeAllSessions("2");
+        verify(sessionService).clearLoginFailures("bob");
+    }
+
+    @Test
+    void shouldForceOfflineAfterChangePassword() {
+        UserHolder.set(LoginUser.builder().userId("2").deviceFingerprint("device-1").build());
+        SysUserMapper userMapper = mock(SysUserMapper.class);
+        LoginUserSessionService sessionService = mock(LoginUserSessionService.class);
+        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        SysUser user = SysUser.builder().id("2").account("bob").password("encoded-old").build();
+        when(userMapper.selectById("2")).thenReturn(user);
+        when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
+        when(passwordEncoder.matches("old-pass", "encoded-old")).thenReturn(true);
+        when(passwordEncoder.encode("new-pass")).thenReturn("encoded-new");
+        SysUserServiceImpl service = new SysUserServiceImpl(
+                mock(SysUserRoleService.class), passwordEncoder, mock(UserAuthAssembler.class), sessionService);
+        ReflectionTestUtils.setField(service, "baseMapper", userMapper);
+        UserChangePasswordDTO dto = new UserChangePasswordDTO();
+        dto.setOldPassword("old-pass");
+        dto.setNewPassword("new-pass");
+
+        service.changePassword(dto);
+
+        verify(userMapper).updateById(any(SysUser.class));
+        verify(sessionService).removeAllSessions("2");
+        verify(sessionService).clearLoginFailures("bob");
     }
 
     private SysUserServiceImpl newService() {

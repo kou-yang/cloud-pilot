@@ -93,7 +93,7 @@ docker compose up -d --build
 | 服务 | 端口 | 网关路径 | 说明 |
 | --- | --- | --- | --- |
 | cloud-gateway | 9999 | — | 统一入口、鉴权前置、跨域、文档聚合 |
-| cloud-auth | 8100 | `/api/auth/**` | 认证：`/auth/login`、`/auth/refresh`、`/auth/logout`、`/auth/info` |
+| cloud-auth | 8100 | `/api/auth/**` | 认证：`/auth/login`、`/auth/refresh`、`/auth/logout`、`/auth/logoutAll`、`/auth/info` |
 | cloud-system | 8200 | `/api/admin/**` | 系统管理：`/admin/user/**`、`/admin/role/**`、`/admin/permission/**` 等 |
 
 网关会把 `/api/auth/**` 重写为 `/auth/**`、`/api/admin/**` 重写为 `/admin/**` 后转发到对应服务。
@@ -164,6 +164,9 @@ docker compose up -d --build
 - 下游服务拦截器识别可信网关请求头后直接按用户标识从 Redis 加载登录信息，不再重复验签与校验会话；直连服务（无网关请求头）时回退为校验 `Authorization` 令牌。接口使用 `@PreAuth("hasPermission('user:save')")` 校验权限码。
 - 服务间内部接口：在 Controller 方法（或类）上标注 `@Inner`，该接口跳过用户登录鉴权，改为校验服务间调用凭证（`X-Internal-Token` + `X-Internal-Request`，由 Feign 拦截器自动附加）；网关会剥离外部请求的这两个请求头，防止外部经网关伪造内部调用。内部接口不加载用户上下文（`UserHolder` 为空）。
 - 网关路由通过 `RequestRateLimiter` + Redis 令牌桶按客户端 IP 限流（默认 10 次/秒、突发 20）；登录接口另有 `@RateLimiter` 按 IP 限流（60 秒 10 次）。
+- 登录失败保护：同一账号在统计窗口内连续密码错误达到上限后锁定账号，锁定期间登录直接返回 `LOGIN_LOCKED_ERROR`；参数可通过 `security.login-max-fail-count`（默认 5）、`security.login-fail-window`（默认 15m）、`security.login-lock-duration`（默认 15m）调整；登录成功或修改/重置密码后清除失败计数与锁定状态。
+- Refresh Token 轮换与重用检测：每次刷新在同一设备内轮换 accessToken / refreshToken；若检测到已轮换的旧 refreshToken 被重放，立即吊销该设备的全部会话（accessToken、refreshToken、登录用户缓存）。
+- 强制下线：`POST /auth/logoutAll` 退出当前用户全部设备；用户修改密码或管理员重置密码后，自动清理该用户全部设备的登录会话。
 
 ## 全局 Jackson 配置
 

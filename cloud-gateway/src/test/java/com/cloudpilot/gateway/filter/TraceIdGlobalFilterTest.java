@@ -44,6 +44,10 @@ class TraceIdGlobalFilterTest {
         filter.filter(exchange, chain)
                 .contextWrite(context -> context.put(ObservationThreadLocalAccessor.KEY, observation))
                 .block();
+        // 模拟网关转发下游响应时 addAll 追加下游服务写入的 X-Trace-Id
+        exchange.getResponse().getHeaders().add(TraceConstants.TRACE_ID_HEADER,
+                "0123456789abcdef0123456789abcdef");
+        exchange.getResponse().setComplete().block();
 
         ServerWebExchange mutated = captured.get();
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.INTERNAL_REQUEST)).isNull();
@@ -51,8 +55,8 @@ class TraceIdGlobalFilterTest {
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.USER_ID)).isNull();
         assertThat(mutated.getRequest().getHeaders().getFirst(HeaderConstants.DEVICE_FINGERPRINT)).isNull();
         assertThat(mutated.getRequest().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER)).isNull();
-        assertThat(exchange.getResponse().getHeaders().getFirst(TraceConstants.TRACE_ID_HEADER))
-                .isEqualTo("0123456789abcdef0123456789abcdef");
+        assertThat(exchange.getResponse().getHeaders().get(TraceConstants.TRACE_ID_HEADER))
+                .containsExactly("0123456789abcdef0123456789abcdef");
     }
 
     @Test

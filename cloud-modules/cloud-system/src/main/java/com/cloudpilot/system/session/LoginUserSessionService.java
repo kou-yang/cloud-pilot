@@ -15,6 +15,7 @@ import com.cloudpilot.system.mapper.SysUserRoleMapper;
 import com.cloudpilot.system.support.UserAuthAssembler;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -74,12 +75,34 @@ public class LoginUserSessionService {
         refreshByRoleIds(CollStreamUtils.toDistinctList(rolePermissions, SysRolePermission::getRoleId));
     }
 
+    /**
+     * 清理指定用户的全部登录会话，强制其所有设备下线
+     */
+    public void removeAllSessions(String userId) {
+        if (StringUtils.isBlank(userId)) {
+            return;
+        }
+        SESSION_KEY_PREFIXES.forEach(prefix ->
+                redisService.scan(prefix + userId + ":*", 100).forEach(redisService::delete));
+    }
+
+    /**
+     * 清理指定账号的登录失败计数与锁定状态
+     */
+    public void clearLoginFailures(String account) {
+        if (StringUtils.isBlank(account)) {
+            return;
+        }
+        String normalizedAccount = account.trim();
+        redisService.delete(AuthRedisKeys.loginFail(normalizedAccount));
+        redisService.delete(AuthRedisKeys.loginLock(normalizedAccount));
+    }
+
     private void refreshUserSessions(String userId) {
         SysUser user = userMapper.selectById(userId);
         if (user == null || Boolean.FALSE.equals(user.getStatus())) {
             // 用户已删除或已禁用，清理其全部会话
-            SESSION_KEY_PREFIXES.forEach(prefix ->
-                    redisService.scan(prefix + userId + ":*", 100).forEach(redisService::delete));
+            removeAllSessions(userId);
             return;
         }
         List<String> sessionKeys = redisService.scan(AuthRedisKeys.LOGIN_USER_PREFIX + userId + ":*", 100);

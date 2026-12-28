@@ -29,7 +29,8 @@ public enum CommonErrorEnum implements ErrorEnum {
     SAVE_ERROR(40010, "保存失败"),
     UPDATE_ERROR(40011, "更新失败"),
     DELETE_ERROR(40012, "删除失败"),
-    DUPLICATE_ERROR(40013, "数据重复");
+    DUPLICATE_ERROR(40013, "数据重复"),
+    LOGIN_LOCKED_ERROR(40014, "登录失败次数过多，请稍后再试");
 
     private final int code;
 
