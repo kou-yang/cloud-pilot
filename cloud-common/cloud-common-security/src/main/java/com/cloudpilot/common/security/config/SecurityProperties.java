@@ -11,7 +11,7 @@ import java.util.List;
  * 安全配置
  */
 @Data
-@ConfigurationProperties(prefix = "security")
+@ConfigurationProperties(prefix = "cloudpilot.security")
 public class SecurityProperties {
 
     private static final List<String> DEFAULT_PERMIT_URLS = List.of(

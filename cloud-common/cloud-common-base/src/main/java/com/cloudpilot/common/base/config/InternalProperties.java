@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * 内部服务调用配置
  */
 @Data
-@ConfigurationProperties(prefix = "internal")
+@ConfigurationProperties(prefix = "cloudpilot.internal")
 public class InternalProperties {
 
     public static final String DEFAULT_SECRET = "cloudpilot-internal-secret-change-me";

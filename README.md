@@ -103,6 +103,7 @@ docker compose up -d --build
 - 本地 `application.yml` 仅保留 Nacos 引导配置（`spring.application.name`、`spring.profiles.active`、`spring.cloud.nacos.*`、`spring.config.import`）。
 - 业务配置位于各服务的 `application-{dev,prod}.yml`，默认地址为 localhost，可通过环境变量覆盖。
 - 配置优先级：本地 `application.yml` < Nacos `application-{profile}.yml` < Nacos `{服务名}-{profile}.yml`；Nacos 中不存在的配置项回退到本地。
+- 自定义配置统一使用 `cloudpilot` 前缀：`cloudpilot.security.*`（JWT、免登录路径、登录失败保护）、`cloudpilot.internal.*`（服务间调用凭证）、`cloudpilot.gateway.auth.*`（网关白名单）、`cloudpilot.global-response-switch.*`（统一响应开关）；标准与第三方配置（`spring.*`、`management.*`、`mybatis-plus.*`、`knife4j.*` 等）保持原样。
 - 环境通过 Maven profile 控制：默认 `dev`，生产打包使用 `mvn clean package -Pprod`；启动时可用 `--spring.profiles.active=prod` 临时覆盖。
 - `dev` 环境开放接口文档，`prod` 环境关闭接口文档与 Knife4j。
 
@@ -117,14 +118,14 @@ docker compose up -d --build
 | `MYSQL_USERNAME` / `MYSQL_PASSWORD` | `root` / `root` | MySQL 账号 |
 | `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` | Redis 地址 |
 | `REDIS_PASSWORD` / `REDIS_DATABASE` | 空 / `0` | Redis 密码与库 |
-| `JWT_SECRET` | `cloud-pilot-default-jwt-secret-please-change-in-production` | JWT 签名密钥，对应 `security.jwt.secret` |
-| `INTERNAL_SECRET` | `cloudpilot-internal-secret-change-me` | 服务间内部调用凭证，对应 `internal.secret` |
+| `JWT_SECRET` | `cloud-pilot-default-jwt-secret-please-change-in-production` | JWT 签名密钥，对应 `cloudpilot.security.jwt.secret` |
+| `INTERNAL_SECRET` | `cloudpilot-internal-secret-change-me` | 服务间内部调用凭证，对应 `cloudpilot.internal.secret` |
 | `OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | OpenTelemetry OTLP 上报地址，对应 `management.otlp.tracing.endpoint` |
 
 ## 配置热刷新
 
 - 各服务本地 `application.yml` 已开启 `spring.cloud.nacos.config.refresh-enabled: true`，Nacos 中修改配置并发布后自动刷新，无需重启。
-- `@ConfigurationProperties` 配置类（`security.jwt.*`、`internal.*`、`security.permit-urls`、`gateway.auth.whitelist`、`global-response-switch.enabled` 等）在配置刷新时会自动重新绑定，直接读取最新值。
+- `@ConfigurationProperties` 配置类（`cloudpilot.security.*`、`cloudpilot.internal.*`、`cloudpilot.gateway.auth.*`、`cloudpilot.global-response-switch.*` 等）在配置刷新时会自动重新绑定，直接读取最新值。
 - 通过 `@Value` 注入配置的 Bean 不会自动刷新，需要在类或 `@Bean` 方法上加 `@RefreshScope`，配置变更后该 Bean 会被重建并重新注入最新值，例如：
   ```java
   @RefreshScope
@@ -164,7 +165,7 @@ docker compose up -d --build
 - 下游服务拦截器识别可信网关请求头后直接按用户标识从 Redis 加载登录信息，不再重复验签与校验会话；直连服务（无网关请求头）时回退为校验 `Authorization` 令牌。接口使用 `@PreAuth("hasPermission('user:save')")` 校验权限码。
 - 服务间内部接口：在 Controller 方法（或类）上标注 `@Inner`，该接口跳过用户登录鉴权，改为校验服务间调用凭证（`X-Internal-Token` + `X-Internal-Request`，由 Feign 拦截器自动附加）；网关会剥离外部请求的这两个请求头，防止外部经网关伪造内部调用。内部接口不加载用户上下文（`UserHolder` 为空）。
 - 网关路由通过 `RequestRateLimiter` + Redis 令牌桶按客户端 IP 限流（默认 10 次/秒、突发 20）；登录接口另有 `@RateLimiter` 按 IP 限流（60 秒 10 次）。
-- 登录失败保护：同一账号在统计窗口内连续密码错误达到上限后锁定账号，锁定期间登录直接返回 `LOGIN_LOCKED_ERROR`；参数可通过 `security.login-max-fail-count`（默认 5）、`security.login-fail-window`（默认 15m）、`security.login-lock-duration`（默认 15m）调整；登录成功或修改/重置密码后清除失败计数与锁定状态。
+- 登录失败保护：同一账号在统计窗口内连续密码错误达到上限后锁定账号，锁定期间登录直接返回 `LOGIN_LOCKED_ERROR`；参数可通过 `cloudpilot.security.login-max-fail-count`（默认 5）、`cloudpilot.security.login-fail-window`（默认 15m）、`cloudpilot.security.login-lock-duration`（默认 15m）调整；登录成功或修改/重置密码后清除失败计数与锁定状态。
 - Refresh Token 轮换与重用检测：每次刷新在同一设备内轮换 accessToken / refreshToken；若检测到已轮换的旧 refreshToken 被重放，立即吊销该设备的全部会话（accessToken、refreshToken、登录用户缓存）。
 - 强制下线：`POST /auth/logoutAll` 退出当前用户全部设备；用户修改密码或管理员重置密码后，自动清理该用户全部设备的登录会话。
 

@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * 统一响应体开关配置（@ConfigurationProperties 在配置刷新时自动重新绑定）
  */
 @Data
-@ConfigurationProperties(prefix = "global-response-switch")
+@ConfigurationProperties(prefix = "cloudpilot.global-response-switch")
 public class GlobalResponseProperties {
 
     /**

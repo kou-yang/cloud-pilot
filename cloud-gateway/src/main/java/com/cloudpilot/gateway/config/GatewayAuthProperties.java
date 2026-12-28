@@ -10,7 +10,7 @@ import java.util.List;
  * 网关鉴权配置
  */
 @Data
-@ConfigurationProperties(prefix = "gateway.auth")
+@ConfigurationProperties(prefix = "cloudpilot.gateway.auth")
 public class GatewayAuthProperties {
 
     /**
