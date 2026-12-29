@@ -34,7 +34,7 @@ class TraceIdGlobalFilterTest {
             captured.set(invocation.getArgument(0));
             return Mono.empty();
         });
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/test")
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/system/test")
                 .header(HeaderConstants.INTERNAL_REQUEST, "true")
                 .header(HeaderConstants.INTERNAL_TOKEN, "fake-secret")
                 .header(HeaderConstants.USER_ID, "999")
@@ -63,7 +63,7 @@ class TraceIdGlobalFilterTest {
     void shouldSkipTraceIdHeaderWhenObservationMissing() {
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any())).thenReturn(Mono.empty());
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/test").build());
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/system/test").build());
 
         filter.filter(exchange, chain).block();
 

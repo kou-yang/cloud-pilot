@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 /**
  * 系统服务操作日志接口（服务间内部调用）
  */
-@FeignClient(name = "cloud-system", contextId = "systemLogApi", path = "/admin/log")
+@FeignClient(name = "cloud-system", contextId = "systemLogApi", path = "/system/log")
 public interface SystemLogApi {
 
     /**

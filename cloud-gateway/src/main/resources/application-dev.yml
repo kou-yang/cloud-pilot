@@ -57,15 +57,15 @@ spring:
             - id: cloud-system
               uri: lb://cloud-system
               predicates:
-                - Path=/api/admin/**
+                - Path=/api/system/**
               filters:
                 - name: RequestRateLimiter
                   args:
                     key-resolver: "#{@remoteAddrKeyResolver}"
                     redis-rate-limiter.replenishRate: 10
                     redis-rate-limiter.burstCapacity: 20
-                - RewritePath=/api/admin/v3/api-docs(?<rest>.*), /v3/api-docs$\{rest}
-                - RewritePath=/api/admin/(?<segment>.*), /admin/$\{segment}
+                - RewritePath=/api/system/v3/api-docs(?<rest>.*), /v3/api-docs$\{rest}
+                - RewritePath=/api/system/(?<segment>.*), /system/$\{segment}
 
 management:
   endpoints:
@@ -89,7 +89,7 @@ knife4j:
         url: /api/auth/v3/api-docs
         context-path: /api
       - name: cloud-system
-        url: /api/admin/v3/api-docs
+        url: /api/system/v3/api-docs
         context-path: /api
 
 cloudpilot:

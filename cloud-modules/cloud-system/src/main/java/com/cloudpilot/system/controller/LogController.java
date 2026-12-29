@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Tag(name = "[后台] sys-日志管理")
 @RestController
-@RequestMapping("/admin/log")
+@RequestMapping("/system/log")
 @RequiredArgsConstructor
 public class LogController {
 

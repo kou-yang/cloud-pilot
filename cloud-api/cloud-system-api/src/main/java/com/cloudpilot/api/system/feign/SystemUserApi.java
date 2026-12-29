@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 /**
  * 系统服务用户接口（服务间内部调用）
  */
-@FeignClient(name = "cloud-system", contextId = "systemUserApi", path = "/admin/user")
+@FeignClient(name = "cloud-system", contextId = "systemUserApi", path = "/system/user")
 public interface SystemUserApi {
 
     /**

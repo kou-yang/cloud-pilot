@@ -18,7 +18,7 @@ import java.util.List;
  */
 @Tag(name = "[后台] sys-用户角色管理")
 @RestController
-@RequestMapping("/admin/userRole")
+@RequestMapping("/system/userRole")
 @RequiredArgsConstructor
 public class UserRoleController {
 

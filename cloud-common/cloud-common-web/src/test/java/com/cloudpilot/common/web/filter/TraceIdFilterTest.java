@@ -21,7 +21,7 @@ class TraceIdFilterTest {
     @Test
     void shouldEchoTraceIdFromMdcToResponseHeader() throws Exception {
         MDC.put(TraceConstants.TRACE_ID_MDC_KEY, "trace-1");
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/user/page");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/system/user/page");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(request, response, (req, res) -> {
@@ -32,7 +32,7 @@ class TraceIdFilterTest {
 
     @Test
     void shouldSkipResponseHeaderWhenMdcTraceIdMissing() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/user/page");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/system/user/page");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(request, response, (req, res) -> {

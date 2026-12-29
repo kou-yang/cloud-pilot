@@ -94,9 +94,9 @@ docker compose up -d --build
 | --- | --- | --- | --- |
 | cloud-gateway | 9999 | — | 统一入口、鉴权前置、跨域、文档聚合 |
 | cloud-auth | 8100 | `/api/auth/**` | 认证：`/auth/login`、`/auth/refresh`、`/auth/logout`、`/auth/logoutAll`、`/auth/info` |
-| cloud-system | 8200 | `/api/admin/**` | 系统管理：`/admin/user/**`、`/admin/role/**`、`/admin/permission/**` 等 |
+| cloud-system | 8200 | `/api/system/**` | 系统管理：`/system/user/**`、`/system/role/**`、`/system/permission/**` 等 |
 
-网关会把 `/api/auth/**` 重写为 `/auth/**`、`/api/admin/**` 重写为 `/admin/**` 后转发到对应服务。
+网关会把 `/api/auth/**` 重写为 `/auth/**`、`/api/system/**` 重写为 `/system/**` 后转发到对应服务。
 
 ## 配置说明
 
@@ -153,7 +153,7 @@ docker compose up -d --build
   - 只看错误日志：`{service=~".+"} |= "ERROR"`。
   - 本地不启动 Loki/Tempo 时，也可用 `grep <traceId> logs/*.log` 快速串联各服务日志。
 - **操作日志**：在 Controller 方法上标注 `@SysLog(module = "认证", operation = "登录")`，`cloud-common-log` 的切面会自动采集用户、服务名、请求方式/地址、脱敏后的请求参数、耗时、异常、`traceId`、IP，并异步上报：
-  - 业务服务引入 `cloud-common-log` 依赖并配置 `@EnableFeignClients(basePackages = "com.cloudpilot.api")` 即可，默认通过 `cloud-system-api` 中的 `SystemLogApi`（Feign）上报到 `cloud-system` 的内部接口 `POST /admin/log/report`（`@Inner`），无需数据源；
+  - 业务服务引入 `cloud-common-log` 依赖并配置 `@EnableFeignClients(basePackages = "com.cloudpilot.api")` 即可，默认通过 `cloud-system-api` 中的 `SystemLogApi`（Feign）上报到 `cloud-system` 的内部接口 `POST /system/log/report`（`@Inner`），无需数据源；
   - `cloud-system` 提供 `LocalSysLogReporter` 直接写入 `sys_log` 表（覆盖默认远程上报实现），并保留分页/游标查询、删除、每天 01:00 清理 7 天前日志；
   - 上报失败只记录本地 warn 日志，不影响业务请求；如需更换为 MQ 或独立日志服务，实现 `SysLogReporter` 接口即可。
 

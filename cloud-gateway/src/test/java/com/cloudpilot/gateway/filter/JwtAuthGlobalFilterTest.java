@@ -66,7 +66,7 @@ class JwtAuthGlobalFilterTest {
 
     @Test
     void shouldReturn401WhenTokenMissing() throws Exception {
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/user/page").build());
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/system/user/page").build());
 
         filter.filter(exchange, chain).block();
 
@@ -78,7 +78,7 @@ class JwtAuthGlobalFilterTest {
 
     @Test
     void shouldReturn401WhenTokenInvalid() throws Exception {
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/user/page")
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/system/user/page")
                 .header(HeaderConstants.AUTHORIZATION, "Bearer invalid-token").build());
 
         filter.filter(exchange, chain).block();
@@ -93,7 +93,7 @@ class JwtAuthGlobalFilterTest {
     void shouldReturn401WhenSessionRevoked() throws Exception {
         String token = jwtUtils.createAccessToken("1", "device-1");
         when(valueOperations.get(AuthRedisKeys.accessToken("1", "device-1"))).thenReturn(Mono.just("another-token"));
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/user/page")
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/system/user/page")
                 .header(HeaderConstants.AUTHORIZATION, "Bearer " + token).build());
 
         filter.filter(exchange, chain).block();
@@ -108,7 +108,7 @@ class JwtAuthGlobalFilterTest {
     void shouldPassWithValidTokenAndInjectUserHeaders() {
         String token = jwtUtils.createAccessToken("1", "device-1");
         when(valueOperations.get(AuthRedisKeys.accessToken("1", "device-1"))).thenReturn(Mono.just(token));
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/user/page")
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/system/user/page")
                 .header(HeaderConstants.AUTHORIZATION, "Bearer " + token).build());
 
         filter.filter(exchange, chain).block();
@@ -124,7 +124,7 @@ class JwtAuthGlobalFilterTest {
 
     @Test
     void shouldPassOptionsRequest() {
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.options("/api/admin/user/page").build());
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.options("/api/system/user/page").build());
 
         filter.filter(exchange, chain).block();
 

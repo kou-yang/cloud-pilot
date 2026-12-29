@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @Tag(name = "[后台] sys-用户管理")
 @RestController
-@RequestMapping("/admin/user")
+@RequestMapping("/system/user")
 @RequiredArgsConstructor
 public class UserController {
 
