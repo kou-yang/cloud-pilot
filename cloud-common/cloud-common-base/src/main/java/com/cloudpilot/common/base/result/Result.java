@@ -1,6 +1,6 @@
 package com.cloudpilot.common.base.result;
 
-import com.cloudpilot.common.base.exception.CommonErrorEnum;
+import com.cloudpilot.common.base.exception.ErrorEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -40,11 +40,11 @@ public class Result<T> implements Serializable {
         this(code, data, "");
     }
 
-    public Result(CommonErrorEnum commonErrorEnum) {
-        this(commonErrorEnum.getCode(), null, commonErrorEnum.getMessage());
+    public Result(ErrorEnum errorEnum) {
+        this(errorEnum.getCode(), null, errorEnum.getMessage());
     }
 
-    public Result(CommonErrorEnum commonErrorEnum, T data) {
-        this(commonErrorEnum.getCode(), data, commonErrorEnum.getMessage());
+    public Result(ErrorEnum errorEnum, T data) {
+        this(errorEnum.getCode(), data, errorEnum.getMessage());
     }
 }

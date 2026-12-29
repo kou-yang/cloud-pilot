@@ -27,7 +27,7 @@ public class GlobalExceptionHandler {
         log.error("constraintViolationException: {}", ex.getMessage(), ex);
         StringBuilder errorMsg = new StringBuilder();
         ex.getConstraintViolations().forEach(x -> errorMsg.append(x.getPropertyPath()).append(":").append(x.getMessage()).append(";"));
-        return ResultUtils.error(CommonErrorEnum.REQUEST_PARAM_INVALID_ERROR, stripTrailingSeparator(errorMsg));
+        return ResultUtils.error(CommonErrorEnum.PARAM_VALIDATION_ERROR, stripTrailingSeparator(errorMsg));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -35,7 +35,7 @@ public class GlobalExceptionHandler {
         log.error("methodArgumentNotValidException: {}", ex.getMessage(), ex);
         StringBuilder errorMsg = new StringBuilder();
         ex.getBindingResult().getFieldErrors().forEach(x -> errorMsg.append(x.getField()).append(":").append(x.getDefaultMessage()).append(";"));
-        return ResultUtils.error(CommonErrorEnum.REQUEST_PARAM_INVALID_ERROR, stripTrailingSeparator(errorMsg));
+        return ResultUtils.error(CommonErrorEnum.PARAM_VALIDATION_ERROR, stripTrailingSeparator(errorMsg));
     }
 
     @ExceptionHandler(BindException.class)
@@ -43,7 +43,7 @@ public class GlobalExceptionHandler {
         log.error("bindException: {}", ex.getMessage(), ex);
         StringBuilder errorMsg = new StringBuilder();
         ex.getBindingResult().getFieldErrors().forEach(x -> errorMsg.append(x.getField()).append(":").append(x.getDefaultMessage()).append(";"));
-        return ResultUtils.error(CommonErrorEnum.REQUEST_PARAM_INVALID_ERROR, stripTrailingSeparator(errorMsg));
+        return ResultUtils.error(CommonErrorEnum.PARAM_VALIDATION_ERROR, stripTrailingSeparator(errorMsg));
     }
 
     @ExceptionHandler(UndeclaredThrowableException.class)

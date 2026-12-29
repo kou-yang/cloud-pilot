@@ -1,6 +1,7 @@
 package com.cloudpilot.common.base.result;
 
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
+import com.cloudpilot.common.base.exception.ErrorEnum;
 
 /**
  * 返回结果工具类
@@ -18,19 +19,19 @@ public class ResultUtils {
         return new Result<>(CommonErrorEnum.SUCCESS, data);
     }
 
-    public static <T> Result<T> error(CommonErrorEnum commonErrorEnum) {
-        return new Result<>(commonErrorEnum);
+    public static <T> Result<T> error(ErrorEnum errorEnum) {
+        return new Result<>(errorEnum);
     }
 
     public static <T> Result<T> error(int code, String message) {
         return new Result<>(code, null, message);
     }
 
-    public static <T> Result<T> error(CommonErrorEnum commonErrorEnum, String message) {
-        return new Result<>(commonErrorEnum.getCode(), null, message);
+    public static <T> Result<T> error(ErrorEnum errorEnum, String message) {
+        return new Result<>(errorEnum.getCode(), null, message);
     }
 
-    public static <T> Result<T> ofSuccess(boolean success, CommonErrorEnum errorEnum) {
+    public static <T> Result<T> ofSuccess(boolean success, ErrorEnum errorEnum) {
         return success ? success() : error(errorEnum);
     }
 }

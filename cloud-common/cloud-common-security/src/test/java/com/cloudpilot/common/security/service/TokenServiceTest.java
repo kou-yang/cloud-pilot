@@ -114,7 +114,7 @@ class TokenServiceTest {
                 () -> tokenService.verifyAccessToken(pair.accessToken()), BusinessException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.UN_KNOWN_SESSION_ERROR.getCode());
+        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.UNKNOWN_SESSION_ERROR.getCode());
     }
 
     @Test
@@ -148,7 +148,7 @@ class TokenServiceTest {
                 () -> tokenService.refresh(pair.refreshToken()), BusinessException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.UN_KNOWN_SESSION_ERROR.getCode());
+        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.UNKNOWN_SESSION_ERROR.getCode());
         verify(stringRedisTemplate).delete("cloudpilot:auth:access:1:" + deviceFingerprint);
         verify(stringRedisTemplate).delete("cloudpilot:auth:refresh:1:" + deviceFingerprint);
         verify(redisService).delete("cloudpilot:auth:login:1:" + deviceFingerprint);

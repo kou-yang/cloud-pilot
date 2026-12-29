@@ -53,17 +53,17 @@ public class AuthServiceImpl implements AuthService {
         }
         UserAuthDTO user = result.getData();
         if (user == null) {
-            throw new BusinessException(CommonErrorEnum.ACCOUNT_ERROR);
+            throw new BusinessException(CommonErrorEnum.LOGIN_FAILED_ERROR);
         }
         if (Boolean.FALSE.equals(user.getStatus())) {
-            throw new BusinessException(CommonErrorEnum.FORBIDDEN_ERROR);
+            throw new BusinessException(CommonErrorEnum.ACCOUNT_DISABLED_ERROR);
         }
         if (!UserType.ADMIN.getCode().equals(user.getType())) {
             throw new BusinessException(CommonErrorEnum.NO_AUTH_ERROR, "该账号无权登录后台");
         }
         if (StringUtils.isBlank(user.getPassword()) || !passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
             recordLoginFailure(account);
-            throw new BusinessException(CommonErrorEnum.PASSWORD_ERROR);
+            throw new BusinessException(CommonErrorEnum.LOGIN_FAILED_ERROR);
         }
         clearLoginFailures(account);
         LoginUser loginUser = LoginUser.builder()

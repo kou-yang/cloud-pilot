@@ -103,7 +103,7 @@ class AuthServiceImplTest {
                 () -> authService.login(loginDTO("admin", "bad")), BusinessException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.PASSWORD_ERROR.getCode());
+        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.LOGIN_FAILED_ERROR.getCode());
         verify(stringRedisTemplate).expire(AuthRedisKeys.loginFail("admin"), securityProperties.getLoginFailWindow());
         verify(valueOperations, never()).set(eq(AuthRedisKeys.loginLock("admin")), any(), any());
     }
@@ -133,7 +133,7 @@ class AuthServiceImplTest {
                 () -> authService.login(loginDTO("admin", "bad")), BusinessException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.PASSWORD_ERROR.getCode());
+        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.LOGIN_FAILED_ERROR.getCode());
     }
 
     @Test
@@ -146,7 +146,7 @@ class AuthServiceImplTest {
                 () -> authService.login(loginDTO("admin", "123")), BusinessException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.FORBIDDEN_ERROR.getCode());
+        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.ACCOUNT_DISABLED_ERROR.getCode());
     }
 
     @Test
@@ -170,7 +170,7 @@ class AuthServiceImplTest {
                 () -> authService.login(loginDTO("missing", "123")), BusinessException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.ACCOUNT_ERROR.getCode());
+        assertThat(ex.getCode()).isEqualTo(CommonErrorEnum.LOGIN_FAILED_ERROR.getCode());
     }
 
     @Test

@@ -54,12 +54,12 @@ public class TokenService {
         String userId = jwtUtils.getUserId(jwt);
         String deviceFingerprint = jwtUtils.getDeviceFingerprint(jwt);
         if (StringUtils.isAnyBlank(userId, deviceFingerprint)) {
-            throw new BusinessException(CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
+            throw new BusinessException(CommonErrorEnum.UNKNOWN_SESSION_ERROR);
         }
         String storedAccessToken = stringRedisTemplate.opsForValue()
                 .get(AuthRedisKeys.accessToken(userId, deviceFingerprint));
         if (!StringUtils.equals(accessToken, storedAccessToken)) {
-            throw new BusinessException(CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
+            throw new BusinessException(CommonErrorEnum.UNKNOWN_SESSION_ERROR);
         }
         LoginUser loginUser = loadLoginUser(userId, deviceFingerprint);
         if (loginUser == null) {
@@ -89,7 +89,7 @@ public class TokenService {
         String userId = jwtUtils.getUserId(jwt);
         String deviceFingerprint = jwtUtils.getDeviceFingerprint(jwt);
         if (StringUtils.isAnyBlank(userId, deviceFingerprint)) {
-            throw new BusinessException(CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
+            throw new BusinessException(CommonErrorEnum.UNKNOWN_SESSION_ERROR);
         }
         String storedRefreshToken = stringRedisTemplate.opsForValue()
                 .get(AuthRedisKeys.refreshToken(userId, deviceFingerprint));
@@ -99,7 +99,7 @@ public class TokenService {
         if (!StringUtils.equals(refreshToken, storedRefreshToken)) {
             // 旧 refreshToken 被重放，判定为令牌重用，吊销该设备会话
             logout(userId, deviceFingerprint);
-            throw new BusinessException(CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
+            throw new BusinessException(CommonErrorEnum.UNKNOWN_SESSION_ERROR);
         }
         LoginUser loginUser = loadLoginUser(userId, deviceFingerprint);
         if (loginUser == null) {
@@ -168,7 +168,7 @@ public class TokenService {
         try {
             return jwtUtils.verify(token, tokenType);
         } catch (JWTVerificationException e) {
-            throw new BusinessException(CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
+            throw new BusinessException(CommonErrorEnum.UNKNOWN_SESSION_ERROR);
         }
     }
 }

@@ -66,19 +66,19 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
         try {
             jwt = jwtUtils.verifyAccessToken(token);
         } catch (JWTVerificationException e) {
-            return unauthorized(exchange, CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
+            return unauthorized(exchange, CommonErrorEnum.UNKNOWN_SESSION_ERROR);
         }
         String userId = jwtUtils.getUserId(jwt);
         String deviceFingerprint = jwtUtils.getDeviceFingerprint(jwt);
         if (StringUtils.isAnyBlank(userId, deviceFingerprint)) {
-            return unauthorized(exchange, CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
+            return unauthorized(exchange, CommonErrorEnum.UNKNOWN_SESSION_ERROR);
         }
         return redisTemplate.opsForValue()
                 .get(AuthRedisKeys.accessToken(userId, deviceFingerprint))
                 .defaultIfEmpty("")
                 .flatMap(storedToken -> {
                     if (!Objects.equals(token, storedToken)) {
-                        return unauthorized(exchange, CommonErrorEnum.UN_KNOWN_SESSION_ERROR);
+                        return unauthorized(exchange, CommonErrorEnum.UNKNOWN_SESSION_ERROR);
                     }
                     ServerHttpRequest mutatedRequest = request.mutate()
                             .headers(headers -> {

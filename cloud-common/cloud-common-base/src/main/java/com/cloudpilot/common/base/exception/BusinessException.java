@@ -15,13 +15,13 @@ public class BusinessException extends RuntimeException {
         this.code = code;
     }
 
-    public BusinessException(CommonErrorEnum commonErrorEnum) {
-        super(commonErrorEnum.getMessage());
-        this.code = commonErrorEnum.getCode();
+    public BusinessException(ErrorEnum errorEnum) {
+        super(errorEnum.getMessage());
+        this.code = errorEnum.getCode();
     }
 
-    public BusinessException(CommonErrorEnum commonErrorEnum, String message) {
+    public BusinessException(ErrorEnum errorEnum, String message) {
         super(message);
-        this.code = commonErrorEnum.getCode();
+        this.code = errorEnum.getCode();
     }
 }
