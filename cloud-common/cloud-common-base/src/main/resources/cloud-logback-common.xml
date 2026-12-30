@@ -30,6 +30,9 @@
         </encoder>
     </appender>
 
+    <!-- 压制 Nacos 客户端服务发现、配置推送等 INFO 噪音，仅保留告警与错误 -->
+    <logger name="com.alibaba.nacos" level="WARN"/>
+
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
         <appender-ref ref="FILE"/>

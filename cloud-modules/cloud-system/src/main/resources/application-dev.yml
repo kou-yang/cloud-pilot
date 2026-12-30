@@ -55,6 +55,9 @@ management:
   otlp:
     tracing:
       endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+      # dev 默认未启动 Tempo，关闭 span 导出，避免连接失败反复打印异常堆栈；联调链路追踪时改为 true
+      export:
+        enabled: false
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/*Mapper.xml

@@ -76,8 +76,8 @@ public class CloudWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public RequestLogAspect requestLogAspect() {
-        return new RequestLogAspect();
+    public RequestLogAspect requestLogAspect(ObjectMapper objectMapper) {
+        return new RequestLogAspect(objectMapper);
     }
 
     /**
