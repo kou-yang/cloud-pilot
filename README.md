@@ -159,14 +159,14 @@ docker compose up -d --build
 
 ## 认证与鉴权
 
-- 登录签发 accessToken / refreshToken（JWT + Redis 会话），支持多设备会话与刷新轮换；用户信息、角色与权限在登录时写入 Redis 会话，请求期间（当前用户信息、`@PreAuth`、DataScope 数据权限）均从 Redis 读取，不查库。
-- 角色、权限、用户信息发生变更（分配角色/权限、角色或权限增删改、用户信息修改或删除）时，自动同步更新相关用户 Redis 会话中的角色、权限与用户信息，保留原会话过期时间；用户删除或禁用时清理其全部会话；内置管理员与当前登录用户不允许删除或禁用。
+- 登录签发 accessToken / refreshToken（JWT + Redis 会话），支持多设备会话与刷新轮换；accessToken/refreshToken 按设备维度存储在 Redis，用户信息、角色与权限按用户维度共享存储一份（多设备不重复存储），请求期间（当前用户信息、`@PreAuth`、DataScope 数据权限）均从 Redis 读取，不查库。
+- 角色、权限、用户信息发生变更（分配角色/权限、角色或权限增删改、用户信息修改或删除）时，自动同步更新相关用户的 Redis 用户信息缓存（每个用户只更新一份），保留原缓存过期时间；用户删除或禁用时清理其全部设备令牌与用户信息缓存；内置管理员与当前登录用户不允许删除或禁用。
 - 网关统一完成 JWT 验签与 Redis 会话校验（已注销/被顶掉的 token 在网关直接返回 401），通过后注入 `X-User-Id`、`X-Device-Fingerprint`、`X-Internal-Token`，并清理外部传入的同名请求头与 `X-Trace-Id`（traceId 由 Micrometer Tracing 生成并通过 W3C `traceparent` 透传）。
 - 下游服务拦截器识别可信网关请求头后直接按用户标识从 Redis 加载登录信息，不再重复验签与校验会话；直连服务（无网关请求头）时回退为校验 `Authorization` 令牌。接口使用 `@PreAuth("hasPermission('user:save')")` 校验权限码。
 - 服务间内部接口：在 Controller 方法（或类）上标注 `@Inner`，该接口跳过用户登录鉴权，改为校验服务间调用凭证（`X-Internal-Token` + `X-Internal-Request`，由 Feign 拦截器自动附加）；网关会剥离外部请求的这两个请求头，防止外部经网关伪造内部调用。内部接口不加载用户上下文（`UserHolder` 为空）。
 - 网关路由通过 `RequestRateLimiter` + Redis 令牌桶按客户端 IP 限流（默认 10 次/秒、突发 20）；登录接口另有 `@RateLimiter` 按 IP 限流（60 秒 10 次）。
 - 登录失败保护：同一账号在统计窗口内连续密码错误达到上限后锁定账号，锁定期间登录直接返回 `LOGIN_LOCKED_ERROR`；参数可通过 `cloudpilot.security.login-max-fail-count`（默认 5）、`cloudpilot.security.login-fail-window`（默认 15m）、`cloudpilot.security.login-lock-duration`（默认 15m）调整；登录成功或修改/重置密码后清除失败计数与锁定状态。
-- Refresh Token 轮换与重用检测：每次刷新在同一设备内轮换 accessToken / refreshToken；若检测到已轮换的旧 refreshToken 被重放，立即吊销该设备的全部会话（accessToken、refreshToken、登录用户缓存）。
+- Refresh Token 轮换与重用检测：每次刷新在同一设备内轮换 accessToken / refreshToken；若检测到已轮换的旧 refreshToken 被重放，立即吊销该设备的令牌（accessToken、refreshToken），不影响其他设备会话。
 - 强制下线：`POST /auth/logoutAll` 退出当前用户全部设备；用户修改密码或管理员重置密码后，自动清理该用户全部设备的登录会话。
 
 ## 全局 Jackson 配置

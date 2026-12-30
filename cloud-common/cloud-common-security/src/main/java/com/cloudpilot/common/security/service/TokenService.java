@@ -69,13 +69,14 @@ public class TokenService {
     }
 
     /**
-     * 根据用户标识加载登录会话信息，不存在时返回 null
+     * 根据用户标识加载登录用户信息，并按请求设备补充设备指纹；不存在时返回 null
      */
     public LoginUser loadLoginUser(String userId, String deviceFingerprint) {
         if (StringUtils.isAnyBlank(userId, deviceFingerprint)) {
             return null;
         }
-        return redisService.get(AuthRedisKeys.loginUser(userId, deviceFingerprint), LoginUser.class);
+        LoginUser cached = redisService.get(AuthRedisKeys.loginUser(userId), LoginUser.class);
+        return cached == null ? null : withDeviceFingerprint(cached, deviceFingerprint);
     }
 
     /**
@@ -110,7 +111,7 @@ public class TokenService {
     }
 
     /**
-     * 注销指定设备指纹的登录状态
+     * 注销指定设备指纹的登录状态（用户信息按用户维度共享，其他设备仍在使用时不删除）
      */
     public void logout(String userId, String deviceFingerprint) {
         if (StringUtils.isAnyBlank(userId, deviceFingerprint)) {
@@ -118,7 +119,6 @@ public class TokenService {
         }
         stringRedisTemplate.delete(AuthRedisKeys.accessToken(userId, deviceFingerprint));
         stringRedisTemplate.delete(AuthRedisKeys.refreshToken(userId, deviceFingerprint));
-        redisService.delete(AuthRedisKeys.loginUser(userId, deviceFingerprint));
     }
 
     /**
@@ -128,22 +128,22 @@ public class TokenService {
         if (StringUtils.isBlank(userId)) {
             return;
         }
-        List<String> prefixes = List.of(AuthRedisKeys.ACCESS_TOKEN_PREFIX,
-                AuthRedisKeys.REFRESH_TOKEN_PREFIX, AuthRedisKeys.LOGIN_USER_PREFIX);
+        List<String> prefixes = List.of(AuthRedisKeys.ACCESS_TOKEN_PREFIX, AuthRedisKeys.REFRESH_TOKEN_PREFIX);
         prefixes.forEach(prefix ->
                 redisService.scan(prefix + userId + ":*", 100).forEach(redisService::delete));
+        redisService.delete(AuthRedisKeys.loginUser(userId));
     }
 
     private TokenPair createToken(LoginUser loginUser, String deviceFingerprint) {
         String userId = loginUser.getUserId();
         String accessToken = jwtUtils.createAccessToken(userId, deviceFingerprint);
         String refreshToken = jwtUtils.createRefreshToken(userId, deviceFingerprint);
-        LoginUser sessionUser = withDeviceFingerprint(loginUser, deviceFingerprint);
         stringRedisTemplate.opsForValue().set(AuthRedisKeys.accessToken(userId, deviceFingerprint), accessToken,
                 jwtProperties.getAccessTokenTtl());
         stringRedisTemplate.opsForValue().set(AuthRedisKeys.refreshToken(userId, deviceFingerprint), refreshToken,
                 jwtProperties.getRefreshTokenTtl());
-        redisService.set(AuthRedisKeys.loginUser(userId, deviceFingerprint), sessionUser,
+        // 用户信息按用户维度共享一份，不包含设备指纹；设备维度只保存各自的 token
+        redisService.set(AuthRedisKeys.loginUser(userId), withDeviceFingerprint(loginUser, null),
                 jwtProperties.getRefreshTokenTtl());
         return new TokenPair(accessToken, refreshToken, jwtProperties.getAccessTokenTtl().toSeconds());
     }

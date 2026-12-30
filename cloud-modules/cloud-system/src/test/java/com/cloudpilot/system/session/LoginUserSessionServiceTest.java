@@ -31,21 +31,18 @@ class LoginUserSessionServiceTest {
             redisService, userMapper, userRoleMapper, rolePermissionMapper, authAssembler);
 
     @Test
-    void shouldRefreshCachedLoginUserAndKeepTtl() {
+    void shouldRefreshSharedLoginUserAndKeepTtl() {
         SysUser user = SysUser.builder().id("1").account("admin").userName("新名字").status(true).build();
         when(userMapper.selectById("1")).thenReturn(user);
-        when(redisService.scan("cloudpilot:auth:login:1:*", 100))
-                .thenReturn(List.of("cloudpilot:auth:login:1:device-1"));
         LoginUser cached = LoginUser.builder()
                 .userId("1")
                 .account("admin")
                 .userName("旧名字")
-                .deviceFingerprint("device-1")
                 .roles(Set.of("old"))
                 .permissions(Set.of("old:perm"))
                 .build();
-        when(redisService.get("cloudpilot:auth:login:1:device-1", LoginUser.class)).thenReturn(cached);
-        when(redisService.getExpire("cloudpilot:auth:login:1:device-1", TimeUnit.SECONDS)).thenReturn(3600L);
+        when(redisService.get("cloudpilot:auth:login:1", LoginUser.class)).thenReturn(cached);
+        when(redisService.getExpire("cloudpilot:auth:login:1", TimeUnit.SECONDS)).thenReturn(3600L);
         when(authAssembler.assemble(user)).thenReturn(UserAuthDTO.builder()
                 .id("1")
                 .account("admin")
@@ -58,13 +55,12 @@ class LoginUserSessionServiceTest {
         service.refreshByUserIds(List.of("1"));
 
         ArgumentCaptor<LoginUser> captor = ArgumentCaptor.forClass(LoginUser.class);
-        verify(redisService).set(eq("cloudpilot:auth:login:1:device-1"), captor.capture(),
+        verify(redisService).set(eq("cloudpilot:auth:login:1"), captor.capture(),
                 eq(Duration.ofSeconds(3600)));
         LoginUser updated = captor.getValue();
         assertThat(updated.getUserName()).isEqualTo("新名字");
         assertThat(updated.getRoles()).containsExactly("admin");
         assertThat(updated.getPermissions()).containsExactly("user:save");
-        assertThat(updated.getDeviceFingerprint()).isEqualTo("device-1");
     }
 
     @Test
@@ -72,13 +68,12 @@ class LoginUserSessionServiceTest {
         when(userMapper.selectById("1")).thenReturn(null);
         when(redisService.scan("cloudpilot:auth:access:1:*", 100)).thenReturn(List.of("cloudpilot:auth:access:1:d1"));
         when(redisService.scan("cloudpilot:auth:refresh:1:*", 100)).thenReturn(List.of("cloudpilot:auth:refresh:1:d1"));
-        when(redisService.scan("cloudpilot:auth:login:1:*", 100)).thenReturn(List.of("cloudpilot:auth:login:1:d1"));
 
         service.refreshByUserIds(List.of("1"));
 
         verify(redisService).delete("cloudpilot:auth:access:1:d1");
         verify(redisService).delete("cloudpilot:auth:refresh:1:d1");
-        verify(redisService).delete("cloudpilot:auth:login:1:d1");
+        verify(redisService).delete("cloudpilot:auth:login:1");
     }
 
     @Test
@@ -87,13 +82,12 @@ class LoginUserSessionServiceTest {
         when(userMapper.selectById("1")).thenReturn(user);
         when(redisService.scan("cloudpilot:auth:access:1:*", 100)).thenReturn(List.of("cloudpilot:auth:access:1:d1"));
         when(redisService.scan("cloudpilot:auth:refresh:1:*", 100)).thenReturn(List.of("cloudpilot:auth:refresh:1:d1"));
-        when(redisService.scan("cloudpilot:auth:login:1:*", 100)).thenReturn(List.of("cloudpilot:auth:login:1:d1"));
 
         service.refreshByUserIds(List.of("1"));
 
         verify(redisService).delete("cloudpilot:auth:access:1:d1");
         verify(redisService).delete("cloudpilot:auth:refresh:1:d1");
-        verify(redisService).delete("cloudpilot:auth:login:1:d1");
+        verify(redisService).delete("cloudpilot:auth:login:1");
         verifyNoInteractions(authAssembler);
     }
 
@@ -101,13 +95,12 @@ class LoginUserSessionServiceTest {
     void shouldRemoveAllSessionsForUser() {
         when(redisService.scan("cloudpilot:auth:access:1:*", 100)).thenReturn(List.of("cloudpilot:auth:access:1:d1"));
         when(redisService.scan("cloudpilot:auth:refresh:1:*", 100)).thenReturn(List.of("cloudpilot:auth:refresh:1:d1"));
-        when(redisService.scan("cloudpilot:auth:login:1:*", 100)).thenReturn(List.of("cloudpilot:auth:login:1:d1"));
 
         service.removeAllSessions("1");
 
         verify(redisService).delete("cloudpilot:auth:access:1:d1");
         verify(redisService).delete("cloudpilot:auth:refresh:1:d1");
-        verify(redisService).delete("cloudpilot:auth:login:1:d1");
+        verify(redisService).delete("cloudpilot:auth:login:1");
     }
 
     @Test

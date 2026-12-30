@@ -22,8 +22,8 @@ public final class AuthRedisKeys {
         return REFRESH_TOKEN_PREFIX + userId + ":" + deviceFingerprint;
     }
 
-    public static String loginUser(String userId, String deviceFingerprint) {
-        return LOGIN_USER_PREFIX + userId + ":" + deviceFingerprint;
+    public static String loginUser(String userId) {
+        return LOGIN_USER_PREFIX + userId;
     }
 
     public static String loginFail(String account) {

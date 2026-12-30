@@ -33,7 +33,7 @@ import java.util.function.Function;
 public class LoginUserSessionService {
 
     private static final List<String> SESSION_KEY_PREFIXES = List.of(
-            AuthRedisKeys.ACCESS_TOKEN_PREFIX, AuthRedisKeys.REFRESH_TOKEN_PREFIX, AuthRedisKeys.LOGIN_USER_PREFIX);
+            AuthRedisKeys.ACCESS_TOKEN_PREFIX, AuthRedisKeys.REFRESH_TOKEN_PREFIX);
 
     private final RedisService redisService;
     private final SysUserMapper userMapper;
@@ -84,6 +84,7 @@ public class LoginUserSessionService {
         }
         SESSION_KEY_PREFIXES.forEach(prefix ->
                 redisService.scan(prefix + userId + ":*", 100).forEach(redisService::delete));
+        redisService.delete(AuthRedisKeys.loginUser(userId));
     }
 
     /**
@@ -105,26 +106,21 @@ public class LoginUserSessionService {
             removeAllSessions(userId);
             return;
         }
-        List<String> sessionKeys = redisService.scan(AuthRedisKeys.LOGIN_USER_PREFIX + userId + ":*", 100);
-        if (sessionKeys.isEmpty()) {
+        String key = AuthRedisKeys.loginUser(userId);
+        LoginUser cached = redisService.get(key, LoginUser.class);
+        if (cached == null) {
+            return;
+        }
+        Long ttlSeconds = redisService.getExpire(key, TimeUnit.SECONDS);
+        if (ttlSeconds == null || ttlSeconds == -2) {
             return;
         }
         UserAuthDTO authUser = authAssembler.assemble(user);
-        for (String key : sessionKeys) {
-            LoginUser cached = redisService.get(key, LoginUser.class);
-            if (cached == null) {
-                continue;
-            }
-            Long ttlSeconds = redisService.getExpire(key, TimeUnit.SECONDS);
-            if (ttlSeconds == null || ttlSeconds == -2) {
-                continue;
-            }
-            applyUserInfo(cached, authUser);
-            if (ttlSeconds > 0) {
-                redisService.set(key, cached, Duration.ofSeconds(ttlSeconds));
-            } else if (ttlSeconds == -1) {
-                redisService.set(key, cached);
-            }
+        applyUserInfo(cached, authUser);
+        if (ttlSeconds > 0) {
+            redisService.set(key, cached, Duration.ofSeconds(ttlSeconds));
+        } else if (ttlSeconds == -1) {
+            redisService.set(key, cached);
         }
     }
 
