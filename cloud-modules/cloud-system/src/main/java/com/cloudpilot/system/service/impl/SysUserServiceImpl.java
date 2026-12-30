@@ -42,9 +42,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     private static final String BUILT_IN_ADMIN_ID = "1";
 
     private final SysUserRoleService userRoleService;
-    private final PasswordEncoder passwordEncoder;
-    private final UserAuthAssembler authAssembler;
     private final LoginUserSessionService sessionService;
+    private final UserAuthAssembler authAssembler;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     public SysUser save(UserSaveDTO dto) {

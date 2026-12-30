@@ -59,20 +59,23 @@ public class PermissionController {
     @PreAuth("hasPermission('perm:page')")
     @PostMapping("/page")
     public Result<CommonPage<PermissionPageVO>> page(@Validated @RequestBody PermissionPageDTO dto) {
-        return ResultUtils.success(permissionService.page(dto));
+        CommonPage<PermissionPageVO> page = permissionService.page(dto);
+        return ResultUtils.success(page);
     }
 
     @Operation(summary = "详情")
     @PreAuth("hasPermission('perm:detail')")
     @GetMapping("/detail/{id}")
     public Result<PermissionDetailVO> getDetail(@PathVariable String id) {
-        return ResultUtils.success(permissionService.getDetail(id));
+        PermissionDetailVO detail = permissionService.getDetail(id);
+        return ResultUtils.success(detail);
     }
 
     @Operation(summary = "查询全部")
     @PreAuth("hasPermission('perm:all')")
     @GetMapping("/all")
     public Result<List<SysPermission>> listAll(String type, Boolean status) {
-        return ResultUtils.success(permissionService.all(type, status));
+        List<SysPermission> permissions = permissionService.all(type, status);
+        return ResultUtils.success(permissions);
     }
 }

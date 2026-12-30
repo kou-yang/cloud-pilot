@@ -55,8 +55,8 @@ class SysUserServiceImplTest {
         when(assembler.assemble(user)).thenReturn(authUser);
 
         SysUserServiceImpl service = spy(new SysUserServiceImpl(
-                mock(SysUserRoleService.class), mock(PasswordEncoder.class), assembler,
-                mock(LoginUserSessionService.class)));
+                mock(SysUserRoleService.class), mock(LoginUserSessionService.class), assembler,
+                mock(PasswordEncoder.class)));
         doReturn(user).when(service).getBy(any(), eq("admin"));
 
         UserAuthDTO result = service.getAuthUserByAccount("admin");
@@ -68,8 +68,8 @@ class SysUserServiceImplTest {
     void shouldReadCurrentUserInfoFromRedisSession() {
         SysUserMapper userMapper = mock(SysUserMapper.class);
         SysUserServiceImpl service = new SysUserServiceImpl(
-                mock(SysUserRoleService.class), mock(PasswordEncoder.class), mock(UserAuthAssembler.class),
-                mock(LoginUserSessionService.class));
+                mock(SysUserRoleService.class), mock(LoginUserSessionService.class), mock(UserAuthAssembler.class),
+                mock(PasswordEncoder.class));
         ReflectionTestUtils.setField(service, "baseMapper", userMapper);
         UserHolder.set(LoginUser.builder()
                 .userId("1")
@@ -148,7 +148,7 @@ class SysUserServiceImplTest {
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
         when(passwordEncoder.encode("new-pass")).thenReturn("encoded-new");
         SysUserServiceImpl service = new SysUserServiceImpl(
-                mock(SysUserRoleService.class), passwordEncoder, mock(UserAuthAssembler.class), sessionService);
+                mock(SysUserRoleService.class), sessionService, mock(UserAuthAssembler.class), passwordEncoder);
         ReflectionTestUtils.setField(service, "baseMapper", userMapper);
         UserResetPasswordDTO dto = new UserResetPasswordDTO();
         dto.setUserId("2");
@@ -173,7 +173,7 @@ class SysUserServiceImplTest {
         when(passwordEncoder.matches("old-pass", "encoded-old")).thenReturn(true);
         when(passwordEncoder.encode("new-pass")).thenReturn("encoded-new");
         SysUserServiceImpl service = new SysUserServiceImpl(
-                mock(SysUserRoleService.class), passwordEncoder, mock(UserAuthAssembler.class), sessionService);
+                mock(SysUserRoleService.class), sessionService, mock(UserAuthAssembler.class), passwordEncoder);
         ReflectionTestUtils.setField(service, "baseMapper", userMapper);
         UserChangePasswordDTO dto = new UserChangePasswordDTO();
         dto.setOldPassword("old-pass");
@@ -187,7 +187,7 @@ class SysUserServiceImplTest {
     }
 
     private SysUserServiceImpl newService() {
-        return new SysUserServiceImpl(mock(SysUserRoleService.class), mock(PasswordEncoder.class),
-                mock(UserAuthAssembler.class), mock(LoginUserSessionService.class));
+        return new SysUserServiceImpl(mock(SysUserRoleService.class), mock(LoginUserSessionService.class),
+                mock(UserAuthAssembler.class), mock(PasswordEncoder.class));
     }
 }

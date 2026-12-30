@@ -41,7 +41,7 @@ class AuthServiceImplTest {
     @BeforeEach
     void setUp() {
         when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
-        authService = new AuthServiceImpl(systemUserApi, passwordEncoder, tokenService,
+        authService = new AuthServiceImpl(systemUserApi, tokenService, passwordEncoder,
                 stringRedisTemplate, securityProperties);
     }
 

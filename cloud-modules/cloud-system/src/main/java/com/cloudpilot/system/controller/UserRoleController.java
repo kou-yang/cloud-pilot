@@ -36,6 +36,7 @@ public class UserRoleController {
     @PreAuth("hasPermission('userRole:roles')")
     @GetMapping("/roles/{userId}")
     public Result<List<String>> listUserRoles(@PathVariable String userId) {
-        return ResultUtils.success(userRoleService.listRoleIdsByUserId(userId));
+        List<String> roleIds = userRoleService.listRoleIdsByUserId(userId);
+        return ResultUtils.success(roleIds);
     }
 }

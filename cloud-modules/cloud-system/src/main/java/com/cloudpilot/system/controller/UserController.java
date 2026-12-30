@@ -33,7 +33,8 @@ public class UserController {
     @Operation(summary = "根据账号查询用户认证信息（服务间内部调用）")
     @GetMapping("/account/{account}")
     public Result<UserAuthDTO> getByAccount(@PathVariable("account") String account) {
-        return ResultUtils.success(userService.getAuthUserByAccount(account));
+        UserAuthDTO vo = userService.getAuthUserByAccount(account);
+        return ResultUtils.success(vo);
     }
 
     @Operation(summary = "保存")
@@ -64,20 +65,23 @@ public class UserController {
     @PreAuth("hasPermission('user:page')")
     @PostMapping("/page")
     public Result<CommonPage<UserPageVO>> page(@Validated @RequestBody UserPageDTO dto) {
-        return ResultUtils.success(userService.page(dto));
+        CommonPage<UserPageVO> page = userService.page(dto);
+        return ResultUtils.success(page);
     }
 
     @Operation(summary = "详情")
     @PreAuth("hasPermission('user:detail')")
     @GetMapping("/detail/{id}")
     public Result<UserDetailVO> getDetail(@PathVariable String id) {
-        return ResultUtils.success(userService.getDetail(id));
+        UserDetailVO detail = userService.getDetail(id);
+        return ResultUtils.success(detail);
     }
 
     @Operation(summary = "当前用户信息")
     @GetMapping("/info")
     public Result<UserInfoVO> getCurrentUserInfo() {
-        return ResultUtils.success(userService.getCurrentUserInfo());
+        UserInfoVO userInfo = userService.getCurrentUserInfo();
+        return ResultUtils.success(userInfo);
     }
 
     @Operation(summary = "修改密码")

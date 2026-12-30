@@ -32,8 +32,8 @@ import java.util.Set;
 public class AuthServiceImpl implements AuthService {
 
     private final SystemUserApi systemUserApi;
-    private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final PasswordEncoder passwordEncoder;
     private final StringRedisTemplate stringRedisTemplate;
     private final SecurityProperties securityProperties;
 

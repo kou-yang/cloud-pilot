@@ -59,20 +59,23 @@ public class RoleController {
     @PreAuth("hasPermission('role:page')")
     @PostMapping("/page")
     public Result<CommonPage<RolePageVO>> page(@Validated @RequestBody RolePageDTO dto) {
-        return ResultUtils.success(roleService.page(dto));
+        CommonPage<RolePageVO> page = roleService.page(dto);
+        return ResultUtils.success(page);
     }
 
     @Operation(summary = "详情")
     @PreAuth("hasPermission('role:detail')")
     @GetMapping("/detail/{id}")
     public Result<RoleDetailVO> getDetail(@PathVariable String id) {
-        return ResultUtils.success(roleService.getDetail(id));
+        RoleDetailVO detail = roleService.getDetail(id);
+        return ResultUtils.success(detail);
     }
 
     @Operation(summary = "查询全部")
     @PreAuth("hasPermission('role:all')")
     @GetMapping("/all")
     public Result<List<SysRole>> listAll() {
-        return ResultUtils.success(roleService.list());
+        List<SysRole> roles = roleService.list();
+        return ResultUtils.success(roles);
     }
 }

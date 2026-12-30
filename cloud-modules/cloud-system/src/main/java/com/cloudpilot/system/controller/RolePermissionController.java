@@ -36,6 +36,7 @@ public class RolePermissionController {
     @PreAuth("hasPermission('rolePerm:permissions')")
     @GetMapping("/permissions")
     public Result<List<String>> listRolePermissions(@RequestParam String roleId, @RequestParam String type) {
-        return ResultUtils.success(rolePermissionService.listPermissionIds(roleId, type));
+        List<String> permissionIds = rolePermissionService.listPermissionIds(roleId, type);
+        return ResultUtils.success(permissionIds);
     }
 }

@@ -42,9 +42,9 @@ import java.util.Objects;
 public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
 
     private final JwtUtils jwtUtils;
-    private final GatewayAuthProperties authProperties;
     private final ObjectMapper objectMapper;
     private final ReactiveStringRedisTemplate redisTemplate;
+    private final GatewayAuthProperties authProperties;
     private final InternalProperties internalProperties;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 

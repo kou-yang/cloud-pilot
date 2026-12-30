@@ -51,8 +51,8 @@ class JwtAuthGlobalFilterTest {
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(anyString())).thenReturn(Mono.empty());
         internalProperties = new InternalProperties();
-        filter = new JwtAuthGlobalFilter(jwtUtils, new GatewayAuthProperties(), objectMapper,
-                redisTemplate, internalProperties);
+        filter = new JwtAuthGlobalFilter(jwtUtils, objectMapper, redisTemplate,
+                new GatewayAuthProperties(), internalProperties);
     }
 
     @Test

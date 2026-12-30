@@ -31,13 +31,15 @@ public class AuthController {
     @RateLimiter(time = 60L, count = 10)
     @PostMapping("/login")
     public Result<TokenPair> login(@Validated @RequestBody LoginDTO dto) {
-        return ResultUtils.success(authService.login(dto));
+        TokenPair tokenPair = authService.login(dto);
+        return ResultUtils.success(tokenPair);
     }
 
     @Operation(summary = "刷新令牌")
     @PostMapping("/refresh")
     public Result<TokenPair> refresh(@Validated @RequestBody RefreshTokenDTO dto) {
-        return ResultUtils.success(authService.refresh(dto.getRefreshToken()));
+        TokenPair tokenPair = authService.refresh(dto.getRefreshToken());
+        return ResultUtils.success(tokenPair);
     }
 
     @Operation(summary = "登出")
@@ -59,6 +61,7 @@ public class AuthController {
     @Operation(summary = "当前登录用户信息")
     @GetMapping("/info")
     public Result<AuthUserInfoVO> getCurrentUserInfo() {
-        return ResultUtils.success(authService.getCurrentUserInfo());
+        AuthUserInfoVO userInfo = authService.getCurrentUserInfo();
+        return ResultUtils.success(userInfo);
     }
 }

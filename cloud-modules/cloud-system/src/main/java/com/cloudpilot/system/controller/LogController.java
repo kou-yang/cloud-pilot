@@ -63,13 +63,15 @@ public class LogController {
     @PreAuth("hasPermission('log:page')")
     @PostMapping("/page")
     public Result<CommonPage<LogPageVO>> page(@Validated @RequestBody LogPageDTO dto) {
-        return ResultUtils.success(logService.page(dto));
+        CommonPage<LogPageVO> page = logService.page(dto);
+        return ResultUtils.success(page);
     }
 
     @Operation(summary = "游标分页查询")
     @PreAuth("hasPermission('log:pageCursor')")
     @PostMapping("/page/cursor")
     public Result<LogCursorVO> pageByCursor(@Validated @RequestBody LogCursorPageDTO dto) {
-        return ResultUtils.success(logService.pageByCursor(dto));
+        LogCursorVO cursor = logService.pageByCursor(dto);
+        return ResultUtils.success(cursor);
     }
 }
