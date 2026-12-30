@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudpilot.system.mapper.SysLogMapper">
+
+    <!-- 删除过期日志，单次最多 1000 条 -->
+    <delete id="deleteByExpiredTime">
+        DELETE FROM sys_log
+        WHERE time &lt; #{thresholdTime}
+        LIMIT 1000
+    </delete>
+</mapper>

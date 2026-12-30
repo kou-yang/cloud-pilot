@@ -1,5 +1,6 @@
 package com.cloudpilot.system.service.impl;
 
+import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudpilot.common.base.exception.BusinessException;
@@ -88,10 +89,10 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     @Override
     public CommonPage<RolePageVO> page(RolePageDTO dto) {
         Page<SysRole> page = dto.startMpPage(SysRole.class);
-        page = lambdaQuery()
-                .like(StringUtils.isNotBlank(dto.getName()), SysRole::getName, dto.getName())
-                .like(StringUtils.isNotBlank(dto.getCode()), SysRole::getCode, dto.getCode())
-                .page(page);
+        LambdaQueryChainWrapper<SysRole> wrapper = lambdaQuery();
+        wrapper.like(StringUtils.isNotBlank(dto.getName()), SysRole::getName, dto.getName());
+        wrapper.like(StringUtils.isNotBlank(dto.getCode()), SysRole::getCode, dto.getCode());
+        page = wrapper.page(page);
         List<RolePageVO> records = CollStreamUtils.toList(page.getRecords(), entity -> {
             RolePageVO vo = new RolePageVO();
             BeanUtils.copyProperties(entity, vo);

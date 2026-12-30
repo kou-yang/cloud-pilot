@@ -1,5 +1,6 @@
 package com.cloudpilot.system.service.impl;
 
+import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudpilot.api.system.dto.UserAuthDTO;
@@ -102,11 +103,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @Override
     public CommonPage<UserPageVO> page(UserPageDTO dto) {
         Page<SysUser> page = dto.startMpPage(SysUser.class);
-        page = lambdaQuery()
-                .like(StringUtils.isNotBlank(dto.getAccount()), SysUser::getAccount, dto.getAccount())
-                .like(StringUtils.isNotBlank(dto.getUserName()), SysUser::getUserName, dto.getUserName())
-                .like(StringUtils.isNotBlank(dto.getPhone()), SysUser::getPhone, dto.getPhone())
-                .page(page);
+        LambdaQueryChainWrapper<SysUser> wrapper = lambdaQuery();
+        wrapper.like(StringUtils.isNotBlank(dto.getAccount()), SysUser::getAccount, dto.getAccount());
+        wrapper.like(StringUtils.isNotBlank(dto.getUserName()), SysUser::getUserName, dto.getUserName());
+        wrapper.like(StringUtils.isNotBlank(dto.getPhone()), SysUser::getPhone, dto.getPhone());
+        page = wrapper.page(page);
         List<UserPageVO> records = CollStreamUtils.toList(page.getRecords(), entity -> {
             UserPageVO vo = new UserPageVO();
             BeanUtils.copyProperties(entity, vo);

@@ -1,7 +1,6 @@
 package com.cloudpilot.system.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudpilot.common.base.exception.BusinessException;
@@ -20,7 +19,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -32,21 +30,29 @@ public class SysLogServiceImpl extends ServiceImpl<SysLogMapper, SysLog> impleme
     @Override
     public CommonPage<LogPageVO> page(LogPageDTO dto) {
         Page<SysLog> page = dto.startMpPage(SysLog.class);
-        LambdaQueryWrapper<SysLog> wrapper = buildQuery(dto.getTraceId(), dto.getLevel(), dto.getContent(),
+        LambdaQueryChainWrapper<SysLog> wrapper = lambdaQuery();
+        wrapper.eq(StringUtils.isNotBlank(dto.getTraceId()), SysLog::getTraceId, dto.getTraceId());
+        wrapper.eq(StringUtils.isNotBlank(dto.getLevel()), SysLog::getLevel, dto.getLevel());
+        wrapper.like(StringUtils.isNotBlank(dto.getContent()), SysLog::getContent, dto.getContent());
+        wrapper.between(ObjectUtils.allNotNull(dto.getStartTime(), dto.getEndTime()), SysLog::getTime,
                 dto.getStartTime(), dto.getEndTime());
         wrapper.orderByDesc(SysLog::getTime);
-        baseMapper.selectPage(page, wrapper);
+        page = wrapper.page(page);
         return CommonPage.restPage(toVoList(page.getRecords()), page.getTotal());
     }
 
     @Override
     public LogCursorVO pageByCursor(LogCursorPageDTO dto) {
-        LambdaQueryWrapper<SysLog> wrapper = buildQuery(dto.getTraceId(), dto.getLevel(), dto.getContent(),
+        LambdaQueryChainWrapper<SysLog> wrapper = lambdaQuery();
+        wrapper.eq(StringUtils.isNotBlank(dto.getTraceId()), SysLog::getTraceId, dto.getTraceId());
+        wrapper.eq(StringUtils.isNotBlank(dto.getLevel()), SysLog::getLevel, dto.getLevel());
+        wrapper.like(StringUtils.isNotBlank(dto.getContent()), SysLog::getContent, dto.getContent());
+        wrapper.between(ObjectUtils.allNotNull(dto.getStartTime(), dto.getEndTime()), SysLog::getTime,
                 dto.getStartTime(), dto.getEndTime());
         wrapper.lt(StringUtils.isNotBlank(dto.getCursor()), SysLog::getId, dto.getCursor());
         wrapper.orderByDesc(SysLog::getId);
         wrapper.last("LIMIT " + (CURSOR_PAGE_SIZE + 1));
-        List<SysLog> logs = baseMapper.selectList(wrapper);
+        List<SysLog> logs = wrapper.list();
         boolean hasMore = logs.size() > CURSOR_PAGE_SIZE;
         List<SysLog> pageLogs = hasMore ? logs.subList(0, CURSOR_PAGE_SIZE) : logs;
         String nextCursor = hasMore ? pageLogs.get(pageLogs.size() - 1).getId() : null;
@@ -69,16 +75,6 @@ public class SysLogServiceImpl extends ServiceImpl<SysLogMapper, SysLog> impleme
         if (!this.removeByIds(ids)) {
             throw new BusinessException(CommonErrorEnum.DELETE_ERROR);
         }
-    }
-
-    private LambdaQueryWrapper<SysLog> buildQuery(String traceId, String level, String content,
-                                                   LocalDateTime startTime, LocalDateTime endTime) {
-        LambdaQueryWrapper<SysLog> wrapper = Wrappers.lambdaQuery();
-        wrapper.eq(StringUtils.isNotBlank(traceId), SysLog::getTraceId, traceId);
-        wrapper.eq(StringUtils.isNotBlank(level), SysLog::getLevel, level);
-        wrapper.like(StringUtils.isNotBlank(content), SysLog::getContent, content);
-        wrapper.between(ObjectUtils.allNotNull(startTime, endTime), SysLog::getTime, startTime, endTime);
-        return wrapper;
     }
 
     private List<LogPageVO> toVoList(List<SysLog> logs) {

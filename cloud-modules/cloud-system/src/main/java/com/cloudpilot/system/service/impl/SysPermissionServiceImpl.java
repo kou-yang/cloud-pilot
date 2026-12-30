@@ -1,5 +1,6 @@
 package com.cloudpilot.system.service.impl;
 
+import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudpilot.common.base.exception.BusinessException;
@@ -90,13 +91,13 @@ public class SysPermissionServiceImpl extends ServiceImpl<SysPermissionMapper, S
     @Override
     public CommonPage<PermissionPageVO> page(PermissionPageDTO dto) {
         Page<SysPermission> page = dto.startMpPage(SysPermission.class);
-        page = lambdaQuery()
-                .like(StringUtils.isNotBlank(dto.getName()), SysPermission::getName, dto.getName())
-                .like(StringUtils.isNotBlank(dto.getCode()), SysPermission::getCode, dto.getCode())
-                .eq(StringUtils.isNotBlank(dto.getType()), SysPermission::getType, dto.getType())
-                .eq(dto.getStatus() != null, SysPermission::getStatus, dto.getStatus())
-                .orderByAsc(SysPermission::getSort)
-                .page(page);
+        LambdaQueryChainWrapper<SysPermission> wrapper = lambdaQuery();
+        wrapper.like(StringUtils.isNotBlank(dto.getName()), SysPermission::getName, dto.getName());
+        wrapper.like(StringUtils.isNotBlank(dto.getCode()), SysPermission::getCode, dto.getCode());
+        wrapper.eq(StringUtils.isNotBlank(dto.getType()), SysPermission::getType, dto.getType());
+        wrapper.eq(dto.getStatus() != null, SysPermission::getStatus, dto.getStatus());
+        wrapper.orderByAsc(SysPermission::getSort);
+        page = wrapper.page(page);
         List<PermissionPageVO> records = CollStreamUtils.toList(page.getRecords(), entity -> {
             PermissionPageVO vo = new PermissionPageVO();
             BeanUtils.copyProperties(entity, vo);
