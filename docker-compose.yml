@@ -1,75 +1,65 @@
 # 使用说明：
-# 1. 根目录执行 mvn clean package -DskipTests 构建各服务 jar
-# 2. 执行 docker compose up -d --build 启动整套环境（MySQL、Redis、Nacos、三个服务及可观测中心 Loki + Tempo + Grafana）
+# 1. 根目录执行 mvn clean package -DskipTests 构建各服务 jar（Dockerfile 只复制 jar，不负责编译）
+# 2. 确保本机 Nacos 已启动，且 Nacos 中已配置好 MySQL、Redis 等配置
+# 3. 执行 docker compose up -d --build 启动三个业务服务及可观测中心 Loki + Tempo + Grafana
+# 注意：MySQL、Redis、Nacos 不在 Docker 中部署，以下配置块已注释保留备查
+# 容器内通过 NACOS_ADDR=host.docker.internal:8848 访问 Mac 本机 Nacos
 services:
-  mysql:
-    image: mysql:8.0
-    container_name: cloud-pilot-mysql
-    restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: cloud_pilot
-    ports:
-      - "3306:3306"
-    volumes:
-      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    networks:
-      - cloud-pilot
+  # mysql:
+  #   image: mysql:8.0
+  #   container_name: cloud-pilot-mysql
+  #   restart: unless-stopped
+  #   environment:
+  #     MYSQL_ROOT_PASSWORD: root
+  #     MYSQL_DATABASE: cloud_pilot
+  #   ports:
+  #     - "3306:3306"
+  #   volumes:
+  #     - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+  #   healthcheck:
+  #     test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+  #     interval: 5s
+  #     timeout: 5s
+  #     retries: 20
+  #   networks:
+  #     - cloud-pilot
 
-  redis:
-    image: redis:7-alpine
-    container_name: cloud-pilot-redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    networks:
-      - cloud-pilot
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: cloud-pilot-redis
+  #   restart: unless-stopped
+  #   ports:
+  #     - "6379:6379"
+  #   healthcheck:
+  #     test: ["CMD", "redis-cli", "ping"]
+  #     interval: 5s
+  #     timeout: 3s
+  #     retries: 20
+  #   networks:
+  #     - cloud-pilot
 
-  nacos:
-    image: nacos/nacos-server:v3.0.3
-    container_name: cloud-pilot-nacos
-    restart: unless-stopped
-    environment:
-      MODE: standalone
-    ports:
-      - "8848:8848"
-      - "9848:9848"
-      - "8080:8080"
-    networks:
-      - cloud-pilot
+  # nacos:
+  #   image: nacos/nacos-server:v3.0.3
+  #   container_name: cloud-pilot-nacos
+  #   restart: unless-stopped
+  #   environment:
+  #     MODE: standalone
+  #   ports:
+  #     - "8848:8848"
+  #     - "9848:9848"
+  #     - "8080:8080"
+  #   networks:
+  #     - cloud-pilot
 
   cloud-system:
     build: ./cloud-modules/cloud-system
     container_name: cloud-pilot-system
     restart: unless-stopped
     environment:
-      NACOS_ADDR: nacos:8848
-      MYSQL_HOST: mysql
-      MYSQL_PORT: 3306
-      MYSQL_DATABASE: cloud_pilot
-      MYSQL_USERNAME: root
-      MYSQL_PASSWORD: root
-      REDIS_HOST: redis
+      NACOS_ADDR: host.docker.internal:8848
       OTLP_ENDPOINT: http://tempo:4318/v1/traces
     volumes:
       - ./logs:/app/logs
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      nacos:
-        condition: service_started
     networks:
       - cloud-pilot
 
@@ -78,16 +68,11 @@ services:
     container_name: cloud-pilot-auth
     restart: unless-stopped
     environment:
-      NACOS_ADDR: nacos:8848
-      REDIS_HOST: redis
+      NACOS_ADDR: host.docker.internal:8848
       OTLP_ENDPOINT: http://tempo:4318/v1/traces
     volumes:
       - ./logs:/app/logs
     depends_on:
-      redis:
-        condition: service_healthy
-      nacos:
-        condition: service_started
       cloud-system:
         condition: service_started
     networks:
@@ -98,15 +83,13 @@ services:
     container_name: cloud-pilot-gateway
     restart: unless-stopped
     environment:
-      NACOS_ADDR: nacos:8848
+      NACOS_ADDR: host.docker.internal:8848
       OTLP_ENDPOINT: http://tempo:4318/v1/traces
     volumes:
       - ./logs:/app/logs
     ports:
       - "9999:9999"
     depends_on:
-      nacos:
-        condition: service_started
       cloud-auth:
         condition: service_started
       cloud-system:

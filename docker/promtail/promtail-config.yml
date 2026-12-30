@@ -22,9 +22,16 @@ scrape_configs:
       - multiline:
           firstline: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}'
           max_wait_time: 3s
-      # 从文件名提取服务名作为 service 标签，如 cloud-auth.log -> cloud-auth
+      # 从日志行开头提取时间，使用日志自身时间作为 Loki 时间戳（带毫秒）
+      - regex:
+          expression: '^(?P<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})'
+      - timestamp:
+          source: ts
+          format: '2006-01-02 15:04:05.000'
+          location: Asia/Shanghai
+      # 从文件名提取服务名作为 service 标签，如 cloud-auth.log / cloud-auth.2026-12-29.log -> cloud-auth
       - regex:
           source: filename
-          expression: '.*/(?P<service>[^/]+)\.log'
+          expression: '.*/(?P<service>[^/.]+)(?:\.[0-9]{4}-[0-9]{2}-[0-9]{2})?\.log'
       - labels:
           service:

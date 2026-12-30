@@ -31,9 +31,9 @@ management:
   otlp:
     tracing:
       endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
-      # dev 默认未启动 Tempo，关闭 span 导出，避免连接失败反复打印异常堆栈；联调链路追踪时改为 true
+      # dev 通过 Docker Compose 启动 Tempo，开启 span 导出用于链路追踪联调
       export:
-        enabled: false
+        enabled: true
 
 logging:
   pattern:

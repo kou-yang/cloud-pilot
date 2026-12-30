@@ -2,8 +2,8 @@ FROM eclipse-temurin:17-jre
 
 WORKDIR /app
 
-# 非 root 运行
-RUN useradd -r -u 1001 app && chown -R app /app
+# 非 root 运行；同时创建应用日志目录和 Nacos 客户端日志目录
+RUN useradd -r -u 1001 app && mkdir -p /app/logs /home/app/logs/nacos && chown -R app:app /app /home/app
 USER app
 
 COPY --chown=app target/cloud-gateway-*.jar app.jar
