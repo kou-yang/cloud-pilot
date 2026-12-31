@@ -14,20 +14,26 @@ import com.cloudpilot.system.mapper.SysUserMapper;
 import com.cloudpilot.system.mapper.SysUserRoleMapper;
 import com.cloudpilot.system.support.UserAuthAssembler;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Function;
 
 /**
  * 登录会话同步服务：角色、权限或用户信息变更后，同步更新 Redis 中的登录会话
+ *
+ * <p>数据库读取在调用方事务内完成（能读到本事务未提交的变更），Redis 写入延迟到事务成功提交后执行，
+ * 避免事务回滚后会话缓存残留未提交的角色/权限数据。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class LoginUserSessionService {
@@ -48,7 +54,9 @@ public class LoginUserSessionService {
         if (CollectionUtils.isEmpty(userIds)) {
             return;
         }
-        CollStreamUtils.toDistinctList(userIds, Function.identity()).forEach(this::refreshUserSessions);
+        // 事务内读取数据库快照，事务提交后再写 Redis
+        List<UserSessionSnapshot> snapshots = CollStreamUtils.toDistinctList(userIds, this::snapshotUserSession);
+        runAfterCommit(() -> snapshots.forEach(this::applyUserSession));
     }
 
     /**
@@ -79,12 +87,7 @@ public class LoginUserSessionService {
      * 清理指定用户的全部登录会话，强制其所有设备下线
      */
     public void removeAllSessions(String userId) {
-        if (StringUtils.isBlank(userId)) {
-            return;
-        }
-        SESSION_KEY_PREFIXES.forEach(prefix ->
-                redisService.scan(prefix + userId + ":*", 100).forEach(redisService::delete));
-        redisService.delete(AuthRedisKeys.loginUser(userId));
+        runAfterCommit(() -> removeAllSessionsNow(userId));
     }
 
     /**
@@ -99,29 +102,49 @@ public class LoginUserSessionService {
         redisService.delete(AuthRedisKeys.loginLock(normalizedAccount));
     }
 
-    private void refreshUserSessions(String userId) {
+    private UserSessionSnapshot snapshotUserSession(String userId) {
         SysUser user = userMapper.selectById(userId);
         if (user == null || Boolean.FALSE.equals(user.getStatus())) {
-            // 用户已删除或已禁用，清理其全部会话
-            removeAllSessions(userId);
+            // 用户已删除或已禁用，提交后清理其全部会话
+            return new UserSessionSnapshot(userId, null);
+        }
+        return new UserSessionSnapshot(userId, authAssembler.assemble(user));
+    }
+
+    private void applyUserSession(UserSessionSnapshot snapshot) {
+        try {
+            if (snapshot.authUser() == null) {
+                removeAllSessionsNow(snapshot.userId());
+                return;
+            }
+            String key = AuthRedisKeys.loginUser(snapshot.userId());
+            LoginUser cached = redisService.get(key, LoginUser.class);
+            if (cached == null) {
+                return;
+            }
+            Long ttlSeconds = redisService.getExpire(key, TimeUnit.SECONDS);
+            if (ttlSeconds == null || ttlSeconds == -2) {
+                return;
+            }
+            applyUserInfo(cached, snapshot.authUser());
+            if (ttlSeconds > 0) {
+                redisService.set(key, cached, Duration.ofSeconds(ttlSeconds));
+            } else if (ttlSeconds == -1) {
+                redisService.set(key, cached);
+            }
+        } catch (Exception e) {
+            // 事务已提交，缓存刷新失败只记录日志，不影响主流程结果
+            log.error("登录会话缓存刷新失败，userId={}", snapshot.userId(), e);
+        }
+    }
+
+    private void removeAllSessionsNow(String userId) {
+        if (StringUtils.isBlank(userId)) {
             return;
         }
-        String key = AuthRedisKeys.loginUser(userId);
-        LoginUser cached = redisService.get(key, LoginUser.class);
-        if (cached == null) {
-            return;
-        }
-        Long ttlSeconds = redisService.getExpire(key, TimeUnit.SECONDS);
-        if (ttlSeconds == null || ttlSeconds == -2) {
-            return;
-        }
-        UserAuthDTO authUser = authAssembler.assemble(user);
-        applyUserInfo(cached, authUser);
-        if (ttlSeconds > 0) {
-            redisService.set(key, cached, Duration.ofSeconds(ttlSeconds));
-        } else if (ttlSeconds == -1) {
-            redisService.set(key, cached);
-        }
+        SESSION_KEY_PREFIXES.forEach(prefix ->
+                redisService.scan(prefix + userId + ":*", 100).forEach(redisService::delete));
+        redisService.delete(AuthRedisKeys.loginUser(userId));
     }
 
     private void applyUserInfo(LoginUser cached, UserAuthDTO authUser) {
@@ -134,5 +157,24 @@ public class LoginUserSessionService {
         cached.setStatus(authUser.getStatus());
         cached.setRoles(authUser.getRoles() == null ? Set.of() : authUser.getRoles());
         cached.setPermissions(authUser.getPermissions() == null ? Set.of() : authUser.getPermissions());
+    }
+
+    /**
+     * 存在事务同步时延迟到事务成功提交后执行；无事务时立即执行
+     */
+    private void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
+    }
+
+    private record UserSessionSnapshot(String userId, UserAuthDTO authUser) {
     }
 }

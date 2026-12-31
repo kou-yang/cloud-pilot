@@ -173,7 +173,7 @@ docker compose up -d --build
 ## 认证与鉴权
 
 - 登录签发 accessToken / refreshToken（JWT + Redis 会话），支持多设备会话与刷新轮换；accessToken/refreshToken 按设备维度存储在 Redis，用户信息、角色与权限按用户维度共享存储一份（多设备不重复存储），请求期间（当前用户信息、`@PreAuth`、DataScope 数据权限）均从 Redis 读取，不查库。
-- 角色、权限、用户信息发生变更（分配角色/权限、角色或权限增删改、用户信息修改或删除）时，自动同步更新相关用户的 Redis 用户信息缓存（每个用户只更新一份），保留原缓存过期时间；用户删除或禁用时清理其全部设备令牌与用户信息缓存；内置管理员与当前登录用户不允许删除或禁用。
+- 角色、权限、用户信息发生变更（分配角色/权限、角色或权限增删改、用户信息修改或删除）时，自动同步更新相关用户的 Redis 用户信息缓存（每个用户只更新一份），保留原缓存过期时间；缓存同步在数据库事务提交后执行（事务内读取快照，回滚不会污染缓存，提交后缓存刷新失败仅记录日志不影响业务结果）；用户删除或禁用时清理其全部设备令牌与用户信息缓存；内置管理员与当前登录用户不允许删除或禁用。
 - 网关统一完成 JWT 验签与 Redis 会话校验（已注销/被顶掉的 token 在网关直接返回 401），通过后注入 `X-User-Id`、`X-Device-Fingerprint`、`X-Internal-Token`、`X-Client-IP`，并清理外部传入的同名请求头、`X-Trace-Id` 以及 `X-Forwarded-For`、`X-Real-IP`（traceId 由 Micrometer Tracing 生成并通过 W3C `traceparent` 透传）。
 - 客户端 IP 统一由网关解析：默认只取 TCP 对端地址，忽略请求头；网关部署在 Nginx 等代理后面时，配置 `cloudpilot.gateway.client-ip.trusted-proxies`（受信代理地址正则列表，如 `10\..*`），网关会从 `X-Forwarded-For` 右侧向左取第一个非受信地址写回 `X-Client-IP`。网关限流、下游 `@RateLimiter(target = IP)` 与操作日志 IP 均只读 `X-Client-IP`（无该头时回退 TCP 对端地址），不再信任外部可伪造的转发头。
 - 下游服务拦截器识别可信网关请求头后直接按用户标识从 Redis 加载登录信息，不再重复验签与校验会话；直连服务（无网关请求头）时回退为校验 `Authorization` 令牌。接口使用 `@PreAuth("hasPermission('user:save')")` 校验权限码。
