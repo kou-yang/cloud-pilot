@@ -1,3 +1,7 @@
+server:
+  port: 8100
+  shutdown: graceful
+
 spring:
   application:
     name: cloud-auth
@@ -12,3 +16,10 @@ spring:
       config:
         server-addr: ${spring.cloud.nacos.discovery.server-addr}
         refresh-enabled: true
+
+cloudpilot:
+  security:
+    # 登录失败保护：15 分钟内连续失败 5 次锁定账号 15 分钟
+    login-max-fail-count: 5
+    login-fail-window: 15m
+    login-lock-duration: 15m

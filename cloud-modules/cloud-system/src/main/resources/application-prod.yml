@@ -1,10 +1,8 @@
-server:
-  port: 8200
-  shutdown: graceful
-
 spring:
   config:
     import:
+      # 优先级：本地 profile 配置 < 本环境跨服务共享配置 < Nacos 环境配置 < Nacos 服务配置
+      - optional:classpath:cloudpilot-common-prod.yml
       - optional:nacos:application-prod.yml
       - optional:nacos:${spring.application.name}-prod.yml
   datasource:
@@ -31,44 +29,6 @@ spring:
           log-slow-sql: true
         wall:
           enabled: false
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      password: "${REDIS_PASSWORD:}"
-      database: ${REDIS_DATABASE:0}
-      timeout: 5s
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  tracing:
-    sampling:
-      probability: 1.0
-  otlp:
-    tracing:
-      endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
-
-mybatis-plus:
-  mapper-locations: classpath*:/mapper/*Mapper.xml
-  configuration:
-    map-underscore-to-camel-case: true
-  global-config:
-    banner: false
-    db-config:
-      id-type: assign_id
-      logic-delete-field: deleted
-      logic-delete-value: "now()"
-      logic-not-delete-value: "null"
-    sequence:
-      worker-id: ${random.int(1,31)}
-      datacenter-id: ${random.int(1,31)}
-
-logging:
-  pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%clr(%X{traceId:-}){cyan}] [%clr(%X{spanId:-}){magenta}] %logger{36} - %msg%n"
 
 knife4j:
   enable: false
@@ -79,13 +39,6 @@ springdoc:
 
 cloudpilot:
   security:
-    jwt:
-      secret: ${JWT_SECRET:cloud-pilot-default-jwt-secret-please-change-in-production}
-      issuer: cloud-pilot
-      access-token-ttl: 30m
-      refresh-token-ttl: 7d
     permit-urls:
       - /actuator/**
       - /error
-  internal:
-    secret: ${INTERNAL_SECRET:cloudpilot-internal-secret-change-me}

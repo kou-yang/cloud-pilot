@@ -1,35 +1,10 @@
-server:
-  port: 8100
-  shutdown: graceful
-
 spring:
   config:
     import:
+      # 优先级：本地 profile 配置 < 本环境跨服务共享配置 < Nacos 环境配置 < Nacos 服务配置
+      - optional:classpath:cloudpilot-common-prod.yml
       - optional:nacos:application-prod.yml
       - optional:nacos:${spring.application.name}-prod.yml
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      password: "${REDIS_PASSWORD:}"
-      database: ${REDIS_DATABASE:0}
-      timeout: 5s
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  tracing:
-    sampling:
-      probability: 1.0
-  otlp:
-    tracing:
-      endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
-
-logging:
-  pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%clr(%X{traceId:-}){cyan}] [%clr(%X{spanId:-}){magenta}] %logger{36} - %msg%n"
 
 knife4j:
   enable: false
@@ -40,19 +15,8 @@ springdoc:
 
 cloudpilot:
   security:
-    jwt:
-      secret: ${JWT_SECRET:cloud-pilot-default-jwt-secret-please-change-in-production}
-      issuer: cloud-pilot
-      access-token-ttl: 30m
-      refresh-token-ttl: 7d
-    # 登录失败保护：15 分钟内连续失败 5 次锁定账号 15 分钟
-    login-max-fail-count: 5
-    login-fail-window: 15m
-    login-lock-duration: 15m
     permit-urls:
       - /auth/login
       - /auth/refresh
       - /actuator/**
       - /error
-  internal:
-    secret: ${INTERNAL_SECRET:cloudpilot-internal-secret-change-me}

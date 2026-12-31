@@ -1,0 +1,33 @@
+# cloud-pilot 生产环境（prod）跨服务共享默认配置
+# 生产实际值应通过 Nacos 配置或环境变量覆盖，切勿直接使用默认密钥上线
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: "${REDIS_PASSWORD:}"
+      database: ${REDIS_DATABASE:0}
+      timeout: 5s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  tracing:
+    sampling:
+      # 日志关联场景全采样，生产环境可按流量在 Nacos / prod 配置中调低（如 0.1）
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+
+cloudpilot:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:cloud-pilot-default-jwt-secret-please-change-in-production}
+      issuer: cloud-pilot
+      access-token-ttl: 30m
+      refresh-token-ttl: 7d
+  internal:
+    secret: ${INTERNAL_SECRET:cloudpilot-internal-secret-change-me}

@@ -1,8 +1,15 @@
+server:
+  port: 9999
+  shutdown: graceful
+
 spring:
   application:
     name: cloud-gateway
   profiles:
     active: @profiles.active@
+  reactor:
+    # 开启 Reactor 自动上下文传播，保证网关响应式链路日志与过滤器可读取 traceId
+    context-propagation: auto
   cloud:
     nacos:
       username: ${NACOS_USERNAME:nacos}
@@ -12,3 +19,47 @@ spring:
       config:
         server-addr: ${spring.cloud.nacos.discovery.server-addr}
         refresh-enabled: true
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowedOriginPatterns:
+                  - "*"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - "*"
+                allowCredentials: true
+                maxAge: 3600
+          routes:
+            - id: cloud-auth
+              uri: lb://cloud-auth
+              predicates:
+                - Path=/api/auth/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@remoteAddrKeyResolver}"
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 20
+                - RewritePath=/api/auth/v3/api-docs(?<rest>.*), /v3/api-docs$\{rest}
+                - RewritePath=/api/auth/(?<segment>.*), /auth/$\{segment}
+            - id: cloud-system
+              uri: lb://cloud-system
+              predicates:
+                - Path=/api/system/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@remoteAddrKeyResolver}"
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 20
+                - RewritePath=/api/system/v3/api-docs(?<rest>.*), /v3/api-docs$\{rest}
+                - RewritePath=/api/system/(?<segment>.*), /system/$\{segment}
