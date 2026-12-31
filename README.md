@@ -115,7 +115,7 @@ docker compose up -d --build
 
 - 配置分三层：服务公共层、环境共享层、服务环境层，环境相关的配置一律按环境隔离，改 dev 不会影响 prod。
 - 服务公共层（各服务 `application.yml`）：Nacos 引导配置（`spring.application.name`、`spring.profiles.active`、`spring.cloud.nacos.*`）+ 与环境无关的服务级配置（端口与优雅停机、网关路由与 CORS、`cloud-system` 的 MyBatis-Plus、`cloud-auth` 登录失败保护）。
-- 环境共享层（`cloud-common-base` 下的 `cloudpilot-common-dev.yml` / `cloudpilot-common-prod.yml`）：该环境内所有服务共用的默认配置（Redis、JWT、内部调用凭证、管理端点与 OTLP、链路采样），dev/prod 各一份，默认值均可用环境变量覆盖。
+- 环境共享层（`cloud-common-base` 下的 `cloudpilot-common-dev.yml` / `cloudpilot-common-prod.yml`）：该环境内所有服务共用的默认配置（Redis、JWT、内部调用凭证、管理端点与 OTLP、链路采样、Feign 默认超时），dev/prod 各一份，默认值均可用环境变量覆盖；其中 Feign 默认连接超时 2s、读取超时 5s（`spring.cloud.openfeign.client.config.default.connect-timeout: 2000` / `read-timeout: 5000`，单位毫秒），个别慢接口可按客户端名单独覆盖。
 - 服务环境层（各服务 `application-{dev,prod}.yml`）：该服务在该环境的配置（数据源、接口文档与 Knife4j 开关、免登录路径、控制台 ANSI 颜色等），并通过 `spring.config.import` 按顺序引入：本环境共享默认配置 → Nacos `application-{profile}.yml` → Nacos `{服务名}-{profile}.yml`。
 - 配置优先级：本地 `application.yml` < 本地 `cloudpilot-common-{profile}.yml` < 本地 `application-{profile}.yml` < Nacos `application-{profile}.yml` < Nacos `{服务名}-{profile}.yml`；Nacos 中不存在的配置项回退到本地。
 - 自定义配置统一使用 `cloudpilot` 前缀：`cloudpilot.security.*`（JWT、免登录路径、登录失败保护）、`cloudpilot.internal.*`（服务间调用凭证）、`cloudpilot.gateway.auth.*`（网关白名单）、`cloudpilot.gateway.client-ip.*`（客户端 IP 解析与受信代理）、`cloudpilot.global-response-switch.*`（统一响应开关）；标准与第三方配置（`spring.*`、`management.*`、`mybatis-plus.*`、`knife4j.*` 等）保持原样。

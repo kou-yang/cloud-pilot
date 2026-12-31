@@ -8,6 +8,14 @@ spring:
       password: "${REDIS_PASSWORD:}"
       database: ${REDIS_DATABASE:0}
       timeout: 5s
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            # Feign 同步调用默认超时：连接 2s、读取 5s（单位毫秒）；个别慢接口按客户端名单独覆盖
+            connect-timeout: 2000
+            read-timeout: 5000
 
 management:
   endpoints:
