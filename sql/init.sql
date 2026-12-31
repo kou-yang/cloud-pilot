@@ -1,4 +1,5 @@
 -- cloud-pilot 系统服务初始化脚本
+SET NAMES utf8mb4;
 create database if not exists cloud_pilot default character set utf8mb4;
 use cloud_pilot;
 

@@ -58,14 +58,17 @@ docker compose up -d mysql redis nacos
 
 2. 初始化数据库：首次启动 MySQL 容器会自动执行 `sql/init.sql`；如使用已有 MySQL，请手动执行该脚本。
 
-3. 启动三个服务（IDE 直接运行或命令行）：
+3. 启动三个服务（IDE 直接运行或命令行）。Compose 中的 Redis 设置了开发密码 `cloudpilot`，本地启动前先设置环境变量：
 
 ```bash
 mvn clean package -DskipTests
+export REDIS_PASSWORD=cloudpilot
 java -jar cloud-modules/cloud-system/target/cloud-system-1.0.0.jar
 java -jar cloud-auth/target/cloud-auth-1.0.0.jar
 java -jar cloud-gateway/target/cloud-gateway-1.0.0.jar
 ```
+
+> 在 IDEA 中运行时，在对应 Run Configuration 的环境变量里加 `REDIS_PASSWORD=cloudpilot` 即可。
 
 4. 验证登录（默认管理员 `admin` / `1`，首次登录后请修改密码）：
 
@@ -77,16 +80,26 @@ curl -X POST http://localhost:9999/api/auth/login \
 
 接口文档：<http://localhost:9999/doc.html>（dev 环境开放，prod 环境关闭）
 
-### 方式二：Docker Compose 一键启动
+### 方式二：Docker Compose 一键启动（推荐）
+
+先打包三个服务，再启动整套环境（包含 MySQL、Redis、Nacos、三个业务服务和可观测中心）：
 
 ```bash
 mvn clean package -DskipTests
 docker compose up -d --build
 ```
 
-启动后通过网关 `http://localhost:9999` 访问后端接口，Nacos 控制台为 `http://localhost:8080`（Nacos 3 默认控制台端口），日志中心 Grafana 为 `http://localhost:3000`（账号 `admin` / `admin`）。
+首次启动会自动创建 MySQL 数据库并执行 `sql/init.sql`（初始管理员 `admin` / `1`），无需手动配置 Nacos 或修改任何连接地址。
 
-> 容器内通过环境变量覆盖连接地址（`NACOS_ADDR=nacos:8848`、`MYSQL_HOST=mysql`、`REDIS_HOST=redis`），本地 `application-{profile}.yml` 中均以环境变量占位并提供 localhost 默认值。若 Nacos 中已维护配置，请保持配置项同样使用占位符写法，否则会覆盖本地配置导致容器内连接失败。
+启动后访问：
+
+- 网关接口：`http://localhost:9999`，接口文档：`http://localhost:9999/doc.html`
+- Nacos 控制台：`http://localhost:8080`（Nacos 3.3.2 新版控制台；首次启动首次访问会进入管理员初始化页，用户名固定为 `nacos`，密码按页面提示自行设置，之后用该账号登录）
+- 日志中心 Grafana：`http://localhost:3000`（账号 `admin` / `admin`）
+
+> Compose 已通过环境变量把三个服务连接到容器内的 MySQL（`mysql:3306`，`root`/`root`）、Redis（`redis:6379`，密码 `cloudpilot`）和 Nacos（`nacos:8848`），本地 `application-{profile}.yml` 无需改动。Nacos 首次启动是空配置，服务会直接使用本地 `application-dev.yml` + Compose 环境变量运行；如有需要再到 Nacos 中补充配置，且配置项应保持环境变量占位符写法（如 `${MYSQL_HOST:localhost}`），避免覆盖容器内地址。
+>
+> 本机如已运行 MySQL（3306）、Redis（6379）或 Nacos（8848/9848/8080），请先停止，避免端口冲突。数据持久化在 Docker 命名卷中；执行 `docker compose down -v` 会清空 MySQL/Redis/Nacos 数据。
 
 ## 服务与路由
 

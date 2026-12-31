@@ -1,65 +1,106 @@
 # 使用说明：
 # 1. 根目录执行 mvn clean package -DskipTests 构建各服务 jar（Dockerfile 只复制 jar，不负责编译）
-# 2. 确保本机 Nacos 已启动，且 Nacos 中已配置好 MySQL、Redis 等配置
-# 3. 执行 docker compose up -d --build 启动三个业务服务及可观测中心 Loki + Tempo + Grafana
-# 注意：MySQL、Redis、Nacos 不在 Docker 中部署，以下配置块已注释保留备查
-# 容器内通过 NACOS_ADDR=host.docker.internal:8848 访问 Mac 本机 Nacos
+# 2. 执行 docker compose up -d --build 一键启动 MySQL、Redis、Nacos、三个业务服务及可观测中心
+# 3. 所有连接信息已通过环境变量指向 Compose 内部服务名，无需修改本地配置或提前在 Nacos 建配置
+# 4. Nacos 控制台 http://localhost:8080，Grafana http://localhost:3000（admin/admin），网关 http://localhost:9999
+# 5. 如需重置数据库数据：docker compose down -v（会删除 MySQL/Redis/Nacos 等数据卷）
 services:
-  # mysql:
-  #   image: mysql:8.0
-  #   container_name: cloud-pilot-mysql
-  #   restart: unless-stopped
-  #   environment:
-  #     MYSQL_ROOT_PASSWORD: root
-  #     MYSQL_DATABASE: cloud_pilot
-  #   ports:
-  #     - "3306:3306"
-  #   volumes:
-  #     - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-  #   healthcheck:
-  #     test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
-  #     interval: 5s
-  #     timeout: 5s
-  #     retries: 20
-  #   networks:
-  #     - cloud-pilot
+  mysql:
+    image: mysql:8.0
+    container_name: cloud-pilot-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: cloud_pilot
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -uroot -proot -e 'USE cloud_pilot; SELECT 1 FROM sys_user LIMIT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - cloud-pilot
 
-  # redis:
-  #   image: redis:7-alpine
-  #   container_name: cloud-pilot-redis
-  #   restart: unless-stopped
-  #   ports:
-  #     - "6379:6379"
-  #   healthcheck:
-  #     test: ["CMD", "redis-cli", "ping"]
-  #     interval: 5s
-  #     timeout: 3s
-  #     retries: 20
-  #   networks:
-  #     - cloud-pilot
+  redis:
+    image: redis:7-alpine
+    container_name: cloud-pilot-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "cloudpilot"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a cloudpilot --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - cloud-pilot
 
-  # nacos:
-  #   image: nacos/nacos-server:v3.0.3
-  #   container_name: cloud-pilot-nacos
-  #   restart: unless-stopped
-  #   environment:
-  #     MODE: standalone
-  #   ports:
-  #     - "8848:8848"
-  #     - "9848:9848"
-  #     - "8080:8080"
-  #   networks:
-  #     - cloud-pilot
+  nacos:
+    image: nacos/nacos-server:v3.3.2
+    container_name: cloud-pilot-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      TZ: Asia/Shanghai
+      # 开启客户端、管理端和控制台鉴权，控制台登录账号密码：nacos / nacos
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_ADMIN_ENABLE: "true"
+      NACOS_AUTH_CONSOLE_ENABLE: "true"
+      # Nacos 3.x 启动脚本要求提供以下鉴权参数
+      NACOS_AUTH_TOKEN: VGhpc0lzTXlDdXN0b21TZWNyZXRLZXkwMTIzNDU2Nzg=
+      NACOS_AUTH_IDENTITY_KEY: serverIdentity
+      NACOS_AUTH_IDENTITY_VALUE: security
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+      - "8080:8080"
+    volumes:
+      - nacos-data:/home/nacos/data
+    healthcheck:
+      # Nacos 3 已移除旧的 /nacos/v1/console/health/readiness 接口，这里使用仍可用的 metrics 接口探活
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8848/nacos/v1/ns/operator/metrics >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks:
+      - cloud-pilot
 
   cloud-system:
     build: ./cloud-modules/cloud-system
     container_name: cloud-pilot-system
     restart: unless-stopped
     environment:
-      NACOS_ADDR: host.docker.internal:8848
+      NACOS_ADDR: nacos:8848
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: cloud_pilot
+      MYSQL_USERNAME: root
+      MYSQL_PASSWORD: root
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: cloudpilot
       OTLP_ENDPOINT: http://tempo:4318/v1/traces
     volumes:
       - ./logs:/app/logs
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
     networks:
       - cloud-pilot
 
@@ -68,11 +109,18 @@ services:
     container_name: cloud-pilot-auth
     restart: unless-stopped
     environment:
-      NACOS_ADDR: host.docker.internal:8848
+      NACOS_ADDR: nacos:8848
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: cloudpilot
       OTLP_ENDPOINT: http://tempo:4318/v1/traces
     volumes:
       - ./logs:/app/logs
     depends_on:
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
       cloud-system:
         condition: service_started
     networks:
@@ -83,13 +131,20 @@ services:
     container_name: cloud-pilot-gateway
     restart: unless-stopped
     environment:
-      NACOS_ADDR: host.docker.internal:8848
+      NACOS_ADDR: nacos:8848
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: cloudpilot
       OTLP_ENDPOINT: http://tempo:4318/v1/traces
     volumes:
       - ./logs:/app/logs
     ports:
       - "9999:9999"
     depends_on:
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
       cloud-auth:
         condition: service_started
       cloud-system:
@@ -163,6 +218,9 @@ networks:
     driver: bridge
 
 volumes:
+  mysql-data:
+  redis-data:
+  nacos-data:
   loki-data:
   tempo-data:
   grafana-data:
