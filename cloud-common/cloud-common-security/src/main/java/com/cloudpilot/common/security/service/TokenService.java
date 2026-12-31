@@ -76,7 +76,7 @@ public class TokenService {
             return null;
         }
         LoginUser cached = redisService.get(AuthRedisKeys.loginUser(userId), LoginUser.class);
-        return cached == null ? null : withDeviceFingerprint(cached, deviceFingerprint);
+        return cached == null ? null : cached.withDeviceFingerprint(deviceFingerprint);
     }
 
     /**
@@ -143,25 +143,9 @@ public class TokenService {
         stringRedisTemplate.opsForValue().set(AuthRedisKeys.refreshToken(userId, deviceFingerprint), refreshToken,
                 jwtProperties.getRefreshTokenTtl());
         // 用户信息按用户维度共享一份，不包含设备指纹；设备维度只保存各自的 token
-        redisService.set(AuthRedisKeys.loginUser(userId), withDeviceFingerprint(loginUser, null),
+        redisService.set(AuthRedisKeys.loginUser(userId), loginUser.withDeviceFingerprint(null),
                 jwtProperties.getRefreshTokenTtl());
         return new TokenPair(accessToken, refreshToken, jwtProperties.getAccessTokenTtl().toSeconds());
-    }
-
-    private LoginUser withDeviceFingerprint(LoginUser loginUser, String deviceFingerprint) {
-        return LoginUser.builder()
-                .userId(loginUser.getUserId())
-                .account(loginUser.getAccount())
-                .userName(loginUser.getUserName())
-                .phone(loginUser.getPhone())
-                .gender(loginUser.getGender())
-                .avatar(loginUser.getAvatar())
-                .type(loginUser.getType())
-                .status(loginUser.getStatus())
-                .deviceFingerprint(deviceFingerprint)
-                .roles(loginUser.getRoles())
-                .permissions(loginUser.getPermissions())
-                .build();
     }
 
     private DecodedJWT verifyToken(String token, JwtTokenType tokenType) {

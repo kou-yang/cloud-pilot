@@ -24,7 +24,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -126,7 +125,7 @@ public class LoginUserSessionService {
             if (ttlSeconds == null || ttlSeconds == -2) {
                 return;
             }
-            applyUserInfo(cached, snapshot.authUser());
+            cached.applyUserInfo(snapshot.authUser());
             if (ttlSeconds > 0) {
                 redisService.set(key, cached, Duration.ofSeconds(ttlSeconds));
             } else if (ttlSeconds == -1) {
@@ -145,18 +144,6 @@ public class LoginUserSessionService {
         SESSION_KEY_PREFIXES.forEach(prefix ->
                 redisService.scan(prefix + userId + ":*", 100).forEach(redisService::delete));
         redisService.delete(AuthRedisKeys.loginUser(userId));
-    }
-
-    private void applyUserInfo(LoginUser cached, UserAuthDTO authUser) {
-        cached.setAccount(authUser.getAccount());
-        cached.setUserName(authUser.getUserName());
-        cached.setPhone(authUser.getPhone());
-        cached.setGender(authUser.getGender());
-        cached.setAvatar(authUser.getAvatar());
-        cached.setType(authUser.getType());
-        cached.setStatus(authUser.getStatus());
-        cached.setRoles(authUser.getRoles() == null ? Set.of() : authUser.getRoles());
-        cached.setPermissions(authUser.getPermissions() == null ? Set.of() : authUser.getPermissions());
     }
 
     /**
