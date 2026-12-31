@@ -116,7 +116,7 @@ docker compose up -d --build
 - 本地 `application.yml` 仅保留 Nacos 引导配置（`spring.application.name`、`spring.profiles.active`、`spring.cloud.nacos.*`、`spring.config.import`）。
 - 业务配置位于各服务的 `application-{dev,prod}.yml`，默认地址为 localhost，可通过环境变量覆盖。
 - 配置优先级：本地 `application.yml` < Nacos `application-{profile}.yml` < Nacos `{服务名}-{profile}.yml`；Nacos 中不存在的配置项回退到本地。
-- 自定义配置统一使用 `cloudpilot` 前缀：`cloudpilot.security.*`（JWT、免登录路径、登录失败保护）、`cloudpilot.internal.*`（服务间调用凭证）、`cloudpilot.gateway.auth.*`（网关白名单）、`cloudpilot.global-response-switch.*`（统一响应开关）；标准与第三方配置（`spring.*`、`management.*`、`mybatis-plus.*`、`knife4j.*` 等）保持原样。
+- 自定义配置统一使用 `cloudpilot` 前缀：`cloudpilot.security.*`（JWT、免登录路径、登录失败保护）、`cloudpilot.internal.*`（服务间调用凭证）、`cloudpilot.gateway.auth.*`（网关白名单）、`cloudpilot.gateway.client-ip.*`（客户端 IP 解析与受信代理）、`cloudpilot.global-response-switch.*`（统一响应开关）；标准与第三方配置（`spring.*`、`management.*`、`mybatis-plus.*`、`knife4j.*` 等）保持原样。
 - 环境通过 Maven profile 控制：默认 `dev`，生产打包使用 `mvn clean package -Pprod`；启动时可用 `--spring.profiles.active=prod` 临时覆盖。
 - `dev` 环境开放接口文档，`prod` 环境关闭接口文档与 Knife4j。
 
@@ -174,10 +174,11 @@ docker compose up -d --build
 
 - 登录签发 accessToken / refreshToken（JWT + Redis 会话），支持多设备会话与刷新轮换；accessToken/refreshToken 按设备维度存储在 Redis，用户信息、角色与权限按用户维度共享存储一份（多设备不重复存储），请求期间（当前用户信息、`@PreAuth`、DataScope 数据权限）均从 Redis 读取，不查库。
 - 角色、权限、用户信息发生变更（分配角色/权限、角色或权限增删改、用户信息修改或删除）时，自动同步更新相关用户的 Redis 用户信息缓存（每个用户只更新一份），保留原缓存过期时间；用户删除或禁用时清理其全部设备令牌与用户信息缓存；内置管理员与当前登录用户不允许删除或禁用。
-- 网关统一完成 JWT 验签与 Redis 会话校验（已注销/被顶掉的 token 在网关直接返回 401），通过后注入 `X-User-Id`、`X-Device-Fingerprint`、`X-Internal-Token`，并清理外部传入的同名请求头与 `X-Trace-Id`（traceId 由 Micrometer Tracing 生成并通过 W3C `traceparent` 透传）。
+- 网关统一完成 JWT 验签与 Redis 会话校验（已注销/被顶掉的 token 在网关直接返回 401），通过后注入 `X-User-Id`、`X-Device-Fingerprint`、`X-Internal-Token`、`X-Client-IP`，并清理外部传入的同名请求头、`X-Trace-Id` 以及 `X-Forwarded-For`、`X-Real-IP`（traceId 由 Micrometer Tracing 生成并通过 W3C `traceparent` 透传）。
+- 客户端 IP 统一由网关解析：默认只取 TCP 对端地址，忽略请求头；网关部署在 Nginx 等代理后面时，配置 `cloudpilot.gateway.client-ip.trusted-proxies`（受信代理地址正则列表，如 `10\..*`），网关会从 `X-Forwarded-For` 右侧向左取第一个非受信地址写回 `X-Client-IP`。网关限流、下游 `@RateLimiter(target = IP)` 与操作日志 IP 均只读 `X-Client-IP`（无该头时回退 TCP 对端地址），不再信任外部可伪造的转发头。
 - 下游服务拦截器识别可信网关请求头后直接按用户标识从 Redis 加载登录信息，不再重复验签与校验会话；直连服务（无网关请求头）时回退为校验 `Authorization` 令牌。接口使用 `@PreAuth("hasPermission('user:save')")` 校验权限码。
 - 服务间内部接口：在 Controller 方法（或类）上标注 `@Inner`，该接口跳过用户登录鉴权，改为校验服务间调用凭证（`X-Internal-Token` + `X-Internal-Request`，由 Feign 拦截器自动附加）；网关会剥离外部请求的这两个请求头，防止外部经网关伪造内部调用。内部接口不加载用户上下文（`UserHolder` 为空）。
-- 网关路由通过 `RequestRateLimiter` + Redis 令牌桶按客户端 IP 限流（默认 10 次/秒、突发 20）；登录接口另有 `@RateLimiter` 按 IP 限流（60 秒 10 次）。
+- 网关路由通过 `RequestRateLimiter` + Redis 令牌桶按客户端 IP 限流（默认 10 次/秒、突发 20）；登录接口另有 `@RateLimiter` 按 IP 限流（60 秒 10 次），两处使用同一套客户端 IP 解析结果。
 - 登录失败保护：同一账号在统计窗口内连续密码错误达到上限后锁定账号，锁定期间登录直接返回 `LOGIN_LOCKED_ERROR`；参数可通过 `cloudpilot.security.login-max-fail-count`（默认 5）、`cloudpilot.security.login-fail-window`（默认 15m）、`cloudpilot.security.login-lock-duration`（默认 15m）调整；登录成功或修改/重置密码后清除失败计数与锁定状态。
 - Refresh Token 轮换与重用检测：每次刷新在同一设备内轮换 accessToken / refreshToken；若检测到已轮换的旧 refreshToken 被重放，立即吊销该设备的令牌（accessToken、refreshToken），不影响其他设备会话。
 - 强制下线：`POST /auth/logoutAll` 退出当前用户全部设备；用户修改密码或管理员重置密码后，自动清理该用户全部设备的登录会话。

@@ -2,9 +2,11 @@ package com.cloudpilot.gateway.filter;
 
 import com.cloudpilot.common.base.constant.HeaderConstants;
 import com.cloudpilot.common.base.constant.TraceConstants;
+import com.cloudpilot.gateway.config.ClientIpResolver;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
 import io.micrometer.tracing.handler.TracingObservationHandler;
+import lombok.RequiredArgsConstructor;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -15,13 +17,21 @@ import reactor.core.publisher.Mono;
 import reactor.util.context.ContextView;
 
 /**
- * 请求头清理与 traceId 响应头回写过滤器：清理外部传入的内部调用与身份请求头，回写当前链路 traceId
+ * 请求头清理与 traceId 响应头回写过滤器：
+ * 清理外部传入的内部调用、身份与客户端 IP 请求头，写入网关解析出的可信 X-Client-IP，回写当前链路 traceId
  */
 @Component
+@RequiredArgsConstructor
 public class TraceIdGlobalFilter implements GlobalFilter, Ordered {
+
+    private static final String HEADER_X_FORWARDED_FOR = "X-Forwarded-For";
+    private static final String HEADER_X_REAL_IP = "X-Real-IP";
+
+    private final ClientIpResolver clientIpResolver;
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        String clientIp = clientIpResolver.resolve(exchange);
         ServerHttpRequest request = exchange.getRequest().mutate()
                 .headers(headers -> {
                     headers.remove(HeaderConstants.INTERNAL_REQUEST);
@@ -30,6 +40,11 @@ public class TraceIdGlobalFilter implements GlobalFilter, Ordered {
                     headers.remove(HeaderConstants.USER_ID);
                     headers.remove(HeaderConstants.DEVICE_FINGERPRINT);
                     headers.remove(TraceConstants.TRACE_ID_HEADER);
+                    // 清理外部传入的客户端 IP 头，统一由网关重新写入可信值
+                    headers.remove(HeaderConstants.CLIENT_IP);
+                    headers.remove(HEADER_X_FORWARDED_FOR);
+                    headers.remove(HEADER_X_REAL_IP);
+                    headers.set(HeaderConstants.CLIENT_IP, clientIp);
                 })
                 .build();
         ServerWebExchange mutated = exchange.mutate().request(request).build();

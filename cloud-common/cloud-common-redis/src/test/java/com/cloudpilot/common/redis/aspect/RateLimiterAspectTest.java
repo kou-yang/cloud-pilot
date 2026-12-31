@@ -1,5 +1,6 @@
 package com.cloudpilot.common.redis.aspect;
 
+import com.cloudpilot.common.base.constant.HeaderConstants;
 import com.cloudpilot.common.base.context.UserContext;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.redis.annotation.RateLimiter;
@@ -10,6 +11,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -57,6 +61,29 @@ class RateLimiterAspectTest {
         ArgumentCaptor<List<String>> keys = ArgumentCaptor.forClass(List.class);
         verify(stringRedisTemplate).execute(any(RedisScript.class), keys.capture(), any(Object[].class));
         assertThat(keys.getValue().get(0)).endsWith(":u-1");
+    }
+
+    @Test
+    void shouldUseTrustedClientIpHeaderInsteadOfForwardedFor() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(HeaderConstants.CLIENT_IP, "10.0.0.8");
+        request.addHeader("X-Forwarded-For", "6.6.6.6");
+        request.addHeader("X-Real-IP", "7.7.7.7");
+        request.setRemoteAddr("172.17.0.1");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), any(Object[].class))).thenReturn(1L);
+            JoinPoint joinPoint = mockJoinPoint("limited");
+
+            aspect.before(joinPoint, annotation("limited"));
+
+            @SuppressWarnings("unchecked")
+            ArgumentCaptor<List<String>> keys = ArgumentCaptor.forClass(List.class);
+            verify(stringRedisTemplate).execute(any(RedisScript.class), keys.capture(), any(Object[].class));
+            assertThat(keys.getValue().get(0)).endsWith(":10.0.0.8");
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
     }
 
     private RateLimiter annotation(String methodName) throws NoSuchMethodException {

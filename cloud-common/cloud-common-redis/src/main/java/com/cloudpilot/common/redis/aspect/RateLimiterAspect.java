@@ -1,5 +1,6 @@
 package com.cloudpilot.common.redis.aspect;
 
+import com.cloudpilot.common.base.constant.HeaderConstants;
 import com.cloudpilot.common.base.context.UserContext;
 import com.cloudpilot.common.base.exception.BusinessException;
 import com.cloudpilot.common.base.exception.CommonErrorEnum;
@@ -82,13 +83,10 @@ public class RateLimiterAspect {
             return "unknown";
         }
         HttpServletRequest request = attributes.getRequest();
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (StringUtils.isNotBlank(forwarded)) {
-            return forwarded.split(",")[0].trim();
-        }
-        String realIp = request.getHeader("X-Real-IP");
-        if (StringUtils.isNotBlank(realIp)) {
-            return realIp.trim();
+        // 只信任网关重写后的 X-Client-IP
+        String clientIp = request.getHeader(HeaderConstants.CLIENT_IP);
+        if (StringUtils.isNotBlank(clientIp)) {
+            return clientIp.trim();
         }
         return StringUtils.defaultIfBlank(request.getRemoteAddr(), "unknown");
     }
