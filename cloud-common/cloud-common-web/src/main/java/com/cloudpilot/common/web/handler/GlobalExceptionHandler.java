@@ -7,6 +7,8 @@ import com.cloudpilot.common.base.result.ResultUtils;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -65,9 +67,24 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(BusinessException.class)
-    public Result<?> businessExceptionHandler(BusinessException ex) {
+    public ResponseEntity<Result<?>> businessExceptionHandler(BusinessException ex) {
         log.error("businessException: {}", ex.getMessage(), ex);
-        return ResultUtils.error(ex.getCode(), ex.getMessage());
+        return ResponseEntity.status(resolveHttpStatus(ex.getCode()))
+                .body(ResultUtils.error(ex.getCode(), ex.getMessage()));
+    }
+
+    /**
+     * 未登录 / Token 无效或已过期映射为 HTTP 401，无权限映射为 HTTP 403；其余业务错误保持 HTTP 200（由响应体 code 表达）
+     */
+    private HttpStatus resolveHttpStatus(int code) {
+        if (code == CommonErrorEnum.NOT_LOGIN_ERROR.getCode()
+                || code == CommonErrorEnum.UNKNOWN_SESSION_ERROR.getCode()) {
+            return HttpStatus.UNAUTHORIZED;
+        }
+        if (code == CommonErrorEnum.NO_AUTH_ERROR.getCode()) {
+            return HttpStatus.FORBIDDEN;
+        }
+        return HttpStatus.OK;
     }
 
     @ExceptionHandler(Exception.class)
