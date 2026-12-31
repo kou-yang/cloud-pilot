@@ -189,6 +189,7 @@ docker compose up -d --build
 
 ## 数据权限
 
-- 在需要数据权限控制的方法上添加 `@DataScope(tableName = "xxx", departField = "depart_id", userField = "create_by")`，切面会把注解写入线程上下文，MyBatis-Plus 数据权限拦截器按当前用户的 `dataScope` 权限自动追加 SQL 条件（`all` / `depart_children` / `depart` / `self` / 自定义），无权限时追加 `1 = 0`。
+- 使用 `@DataScope(tableName = "xxx", departField = "depart_id", userField = "create_by")` 指定需要控制的表及字段，支持标注在 Mapper 接口（或其方法）或 Service 方法上：Mapper 接口上的注解对该接口所有方法生效，方法上的注解优先于接口上的注解，数据权限处理器根据 `mappedStatementId` 反射读取；Service 方法上的注解由切面写入线程上下文，适用于直接使用 MyBatis-Plus 通用 CRUD 的场景；Mapper 上已标注时以 Mapper 注解为准。XML 连表查询只对 `tableName` 匹配的表追加条件。
+- MyBatis-Plus 数据权限拦截器按当前用户的 `dataScope` 权限自动追加 SQL 条件（`all` / `depart_children` / `depart` / `self` / 自定义），无权限时追加 `1 = 0`。
 - 业务服务实现 `DataScopeProvider` 提供权限范围、部门等数据，`cloud-system` 已提供 `CustomDataScopeProvider` 实现（从当前用户的 `dataScope` 类型权限解析）。
 - 公共工具类位于 `cloud-common-base` 的 `util` 包：`TreeUtils`、`CollStreamUtils`、`SpElUtils`、`EncodeUtils`、`MaskUtils`、`LocalDateUtils`、`UUIDUtils`、`AESUtils`、`@Dict` 字典转换、`@Sensitive` 字段脱敏。

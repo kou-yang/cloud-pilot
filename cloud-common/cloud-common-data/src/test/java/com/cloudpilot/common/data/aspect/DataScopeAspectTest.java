@@ -41,4 +41,17 @@ class DataScopeAspectTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThat(DataScopeContext.get()).isNull();
     }
+
+    @Test
+    void shouldRestorePreviousContextAfterNestedCall() throws Throwable {
+        DataScope outer = mock(DataScope.class);
+        DataScopeContext.set(outer);
+        when(joinPoint.proceed()).thenAnswer(invocation -> {
+            assertThat(DataScopeContext.get()).isSameAs(dataScope);
+            return "result";
+        });
+
+        aspect.doAround(joinPoint, dataScope);
+        assertThat(DataScopeContext.get()).isSameAs(outer);
+    }
 }
